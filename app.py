@@ -8,30 +8,30 @@ import streamlit as st
 # 1. PAGE CONFIG & SECRETARÍA DE ECONOMÍA INSTITUTIONAL PALETTE
 # ==============================================================================
 st.set_page_config(
-    page_title="Monitor Automotriz RAIAVL | Secretaría de Economía",
+    page_title="Mexican Light-Vehicle Industry | RAIAVL Monitor",
     page_icon="🇲🇽",
     layout="wide",
     initial_sidebar_state="collapsed",
 )
 
-# Institutional gob.mx/se Colorblind-Safe Palette + Big Book of Dashboards Highlight Gray
-SE_GUINDA = "#8B1E3F"
+# Institutional gob.mx/se Colorblind-Safe Palette + Highlight Gray
+SE_GUINDA = "#8B1E3F"          # Primary Highlight (Crimson)
 SE_GUINDA_DARK = "#591026"
-SE_VERDE = "#1B7A63"
+SE_VERDE = "#1B7A63"           # Secondary Highlight (Teal)
 SE_VERDE_DARK = "#104C3E"
-SE_VERDE_LIGHT = "#E6F3F0"
-SE_DORADO = "#B38A36"
-SE_OXFORD = "#3B5978"
+SE_DORADO = "#B38A36"          # Benchmark / Reference Accent (Gold)
+SE_OXFORD = "#3B5978"          # Secondary Domestic Accent (Oxford Blue)
 SE_SLATE = "#64748B"
-SE_GRAY_MUTED = "#CBD5E1"      # Baseline non-focal bars (Chapter 1 & 2 Highlight Scheme)
-SE_GRAY_SUBTLE = "#E2E8F0"     # Secondary stacked baseline bars
+SE_GRAY_MUTED = "#CBD5E1"      # Muted Gray for Non-Focal Bars
+SE_GRAY_MID = "#94A3B8"        # Medium Gray for Secondary Stacked Segments
+SE_GRAY_SUBTLE = "#E2E8F0"     # Light Gray for Baseline Stacked Segments
 SE_BG = "#F6F7F9"
 SE_CARD = "#FFFFFF"
 SE_TEXT = "#161A1D"
 
 MONTH_NAMES = {
-    1: "Ene", 2: "Feb", 3: "Mar", 4: "Abr", 5: "May", 6: "Jun",
-    7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic",
+    1: "Jan", 2: "Feb", 3: "Mar", 4: "Apr", 5: "May", 6: "Jun",
+    7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec",
 }
 
 MONTH_TEXT_MAP = {
@@ -149,6 +149,9 @@ st.markdown(
         .policy-card.alert {{
             border-top-color: {SE_GUINDA};
         }}
+        .policy-card.gold {{
+            border-top-color: {SE_DORADO};
+        }}
         .stTabs [data-baseweb="tab-list"] {{
             gap: 8px;
             background-color: transparent;
@@ -199,17 +202,17 @@ def clean_segment(seg: str) -> str:
     if "SUV" in s or "UTILIT" in s:
         return "SUVs"
     if "PICK" in s or "CAMIONETA" in s:
-        return "Pick Ups"
+        return "Pickups"
     if "SUBCOMPACTO" in s:
-        return "Subcompactos"
+        return "Subcompacts"
     if "COMPACTO" in s:
-        return "Compactos"
+        return "Compacts"
     if "LUJO" in s or "DEPORTIVO" in s:
-        return "De Lujo / Deportivos"
-    return "Minivans / Otros"
+        return "Luxury / Sports"
+    return "Minivans / Other"
 
 
-@st.cache_data(show_spinner="Cargando base histórica RAIAVL (INEGI 2005–2026)...")
+@st.cache_data(show_spinner="Loading INEGI RAIAVL historical dataset (2005–2026)...")
 def load_raiavl_data():
     candidates = [
         Path("dataset_final_raiavl.csv.gz"),
@@ -220,7 +223,7 @@ def load_raiavl_data():
     data_path = next((p for p in candidates if p.exists()), None)
     if data_path is None:
         st.error(
-            "No se encontró `dataset_final_raiavl.csv` ni `dataset_final_raiavl.csv.gz` en la raíz del repositorio."
+            "Could not find `dataset_final_raiavl.csv` or `dataset_final_raiavl.csv.gz` in the repository root."
         )
         st.stop()
 
@@ -240,17 +243,17 @@ def load_raiavl_data():
     df = df.dropna(subset=["ANIO", "MES"]).copy()
 
     if df.empty:
-        st.error("No se pudieron interpretar las columnas ANIO y MES del archivo RAIAVL.")
+        st.error("Unable to parse ANIO and MES columns from `dataset_final_raiavl.csv`.")
         st.stop()
 
     df["ANIO"] = df["ANIO"].astype(int)
     df["MES"] = df["MES"].astype(int)
 
     for text_col, fallback in [
-        ("MARCA", "SIN MARCA"),
-        ("MODELO", "SIN MODELO"),
-        ("SEGMENTO", "OTROS"),
-        ("PAIS_DESTINO", "NO ESPECIFICADO"),
+        ("MARCA", "UNKNOWN"),
+        ("MODELO", "UNKNOWN"),
+        ("SEGMENTO", "OTHER"),
+        ("PAIS_DESTINO", "UNSPECIFIED"),
     ]:
         if text_col not in df.columns:
             df[text_col] = fallback
@@ -265,22 +268,23 @@ df_raw = load_raiavl_data()
 max_year = int(df_raw["ANIO"].max())
 prev_year = max_year - 1
 max_month_latest = int(df_raw.loc[df_raw["ANIO"] == max_year, "MES"].max())
+ytd_span_label = f"Jan–{MONTH_NAMES.get(max_month_latest, max_month_latest)}"
 
 # ==============================================================================
 # 4. SIDEBAR CONTROLS
 # ==============================================================================
 with st.sidebar:
-    st.markdown("### Filtros Estratégicos RAIAVL")
+    st.markdown("### RAIAVL Strategic Filters")
     ytd_only = st.toggle(
-        f"Comparabilidad Estacional (Ene–{MONTH_NAMES.get(max_month_latest, max_month_latest)})",
+        f"Match {ytd_span_label} YTD",
         value=True,
-        help="Recorta todos los años al mismo corte mensual disponible del último año para evitar sesgos de cierre parcial.",
+        help="Aligns every historical year to the same Jan–Oct/latest month window for apples-to-apples comparison.",
     )
 
     min_year = int(df_raw["ANIO"].min())
-    default_start = max(min_year, 2010) if max_year > 2010 else min_year
+    default_start = max(min_year, 2005)
     year_range = st.slider(
-        "Ventana Histórica",
+        "Historical Window",
         min_value=min_year,
         max_value=max_year,
         value=(default_start, max_year),
@@ -288,27 +292,27 @@ with st.sidebar:
 
     all_brands = sorted(df_raw["MARCA"].unique().tolist())
     sel_brands = st.multiselect(
-        "Armadora (Marca)",
+        "Automaker (MARCA)",
         options=all_brands,
         default=[],
-        placeholder="Todas las armadoras",
+        placeholder="All automakers",
     )
 
-    all_segments = ["SUVs", "Pick Ups", "Compactos", "Subcompactos", "De Lujo / Deportivos", "Minivans / Otros"]
+    all_segments = ["SUVs", "Pickups", "Compacts", "Subcompacts", "Luxury / Sports", "Minivans / Other"]
     available_segments = [s for s in all_segments if s in df_raw["SEG_CLEAN"].unique()]
     sel_segments = st.multiselect(
-        "Segmento Vehicular",
+        "Vehicle Segment",
         options=available_segments,
         default=[],
-        placeholder="Todos los segmentos",
+        placeholder="All vehicle segments",
     )
 
     all_dests = sorted(df_raw["PAIS_DESTINO"].unique().tolist())
     sel_dests = st.multiselect(
-        "País Destino (Exportación)",
+        "Export Destination",
         options=all_dests,
         default=[],
-        placeholder="Todos los destinos",
+        placeholder="All destinations",
     )
 
 # Apply filters
@@ -324,11 +328,11 @@ if sel_segments:
     df_filt = df_filt[df_filt["SEG_CLEAN"].isin(sel_segments)]
 
 if df_filt.empty:
-    st.warning("No hay registros disponibles con la combinación actual de filtros.")
+    st.warning("No records match the current filter selection.")
     st.stop()
 
 # Grain-exact aggregation tables:
-# 1) Production & Domestic Sales grain: (ANIO, MES, MARCA, MODELO, SEG_CLEAN)
+# 1) Production & Domestic Retail grain: (ANIO, MES, MARCA, MODELO, SEG_CLEAN)
 df_prod_sales = (
     df_filt.groupby(["ANIO", "MES", "MARCA", "MODELO", "SEG_CLEAN"], as_index=False)
     .agg(
@@ -355,16 +359,16 @@ df_exp["IS_USA"] = df_exp["PAIS_DESTINO"].str.upper().isin(
 # ==============================================================================
 # 5. HERO BANNER & TOP KPI STRIP
 # ==============================================================================
-period_label = f"Ene–{MONTH_NAMES.get(max_month_latest, max_month_latest)}" if ytd_only else "Año Completo"
+period_label = f"{ytd_span_label} YTD" if ytd_only else "Full Year"
 
 st.markdown(
     f"""
     <div class="hero-banner">
-        <div class="hero-kicker">Secretaría de Economía · Inteligencia Industrial RAIAVL (INEGI)</div>
-        <h1 class="hero-title">Monitor Estratégico de Manufactura, Exportación y Mercado Interno Automotriz</h1>
+        <div class="hero-kicker">Secretaría de Economía · INEGI RAIAVL Industrial Intelligence</div>
+        <h1 class="hero-title">Mexican Light-Vehicle Industry: Tariff Exposure & Structural Split</h1>
         <p class="hero-subtitle">
-            Diagnóstico estructural 2005–{max_year} · Corte activo: <b>{period_label}</b> ·
-            Jerarquía visual de alto contraste enfocada en el cierre {prev_year}–{max_year}
+            Historical platform diagnostics ({year_range[0]}–{max_year}) · Active window: <b>{period_label}</b> ·
+            Focused visual hierarchy highlighting key benchmarks and focal segments
         </p>
     </div>
     """,
@@ -389,7 +393,7 @@ prod_prev, suv_prev, usa_prev, non_usa_prev, exp_prev = period_totals(prev_year)
 
 def pct_delta(curr: float, prev: float) -> str:
     if prev <= 0:
-        return "Sin base previa"
+        return "No prior baseline"
     d = (curr - prev) / prev * 100
     sign = "+" if d >= 0 else ""
     return f"{sign}{d:.1f}% vs {prev_year}"
@@ -405,7 +409,7 @@ with k1:
     st.markdown(
         f"""
         <div class="kpi-card">
-            <div class="kpi-label">Ensamble {period_label} {max_year}</div>
+            <div class="kpi-label">{ytd_span_label} {max_year} YTD Assembly</div>
             <div class="kpi-value">{prod_curr:,.0f}</div>
             <div class="kpi-delta {d_class}">{pct_delta(prod_curr, prod_prev)}</div>
         </div>
@@ -416,9 +420,9 @@ with k2:
     st.markdown(
         f"""
         <div class="kpi-card">
-            <div class="kpi-label">Exportación a EE.UU. ({max_year})</div>
+            <div class="kpi-label">U.S.-Bound Exports</div>
             <div class="kpi-value">{usa_curr:,.0f}</div>
-            <div class="kpi-delta delta-neu">{usa_share:.1f}% del total exportado</div>
+            <div class="kpi-delta delta-neu">{usa_share:.1f}% of total exports ({max_year})</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -428,7 +432,7 @@ with k3:
     st.markdown(
         f"""
         <div class="kpi-card verde">
-            <div class="kpi-label">Exportación Resto del Mundo</div>
+            <div class="kpi-label">Non-U.S. Exports</div>
             <div class="kpi-value">{non_usa_curr:,.0f}</div>
             <div class="kpi-delta {d_class_nu}">{non_usa_share:.1f}% · {pct_delta(non_usa_curr, non_usa_prev)}</div>
         </div>
@@ -439,9 +443,9 @@ with k4:
     st.markdown(
         f"""
         <div class="kpi-card oxford">
-            <div class="kpi-label">Mezcla SUV en Ensamble</div>
+            <div class="kpi-label">SUV Assembly Share</div>
             <div class="kpi-value">{suv_share:.1f}%</div>
-            <div class="kpi-delta delta-neu">{suv_curr:,.0f} unidades SUV en {max_year}</div>
+            <div class="kpi-delta delta-neu">{suv_curr:,.0f} SUV units in {max_year}</div>
         </div>
         """,
         unsafe_allow_html=True,
@@ -457,7 +461,7 @@ def apply_clean_layout(fig: go.Figure, height: int = 380, margin_r: int = 35) ->
         paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
         font=dict(family="Inter, Segoe UI, sans-serif", color=SE_TEXT, size=12),
-        margin=dict(l=12, r=margin_r, t=42, b=28),
+        margin=dict(l=12, r=margin_r, t=44, b=28),
         hoverlabel=dict(bgcolor="#FFFFFF", font_size=12, font_color=SE_TEXT),
     )
     return fig
@@ -477,37 +481,41 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
 )
 
 # ------------------------------------------------------------------------------
-# TAB 1: PRODUCTION & SEGMENT PIVOT (ALL BAR CHARTS USE HIGHLIGHT SCHEME)
+# TAB 1: PRODUCTION & SEGMENT PIVOT
 # ------------------------------------------------------------------------------
 with tab1:
     st.markdown(
         f"""
         <div class="insight-box">
-            <b>Lectura Ejecutiva:</b> Tras superar las contracciones de 2009 y 2020, la plataforma manufacturera
-            mexicana consolidó su pivote estructural hacia <b>SUVs y Pick Ups</b>. Las barras históricas se atenúan
-            en gris neutro para centrar la lectura en el desempeño <b>{prev_year}–{max_year}</b>.
+            <b>Executive Takeaway:</b> Following the 2009 and 2020 external shocks, Mexican assembly capacity
+            pivoted structurally toward <b>SUVs and Pickups</b>. Historical baseline bars are muted in gray to
+            anchor focus on <b>{prev_year}</b> and <b>{max_year}</b>.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    col_a, col_b = st.columns([1.15, 1.0])
+    col_a, col_b = st.columns([1.1, 1.05])
 
-    # Chart 1A: Annual Assembly Bar Chart (Highlight only prev_year & max_year)
+    # Chart 1A: Annual Light-Vehicle Assembly (Gray baseline; prev_year in Teal, max_year in Guinda)
     with col_a:
         ann_prod = (
             df_prod_sales.groupby("ANIO", as_index=False)["PRODUCCION"]
             .sum()
             .sort_values("ANIO")
         )
-        focal_years = {prev_year, max_year}
-        bar_colors = [
-            SE_GUINDA if y in focal_years else SE_GRAY_MUTED for y in ann_prod["ANIO"]
-        ]
-        bar_labels = [
-            f"<b>{v / 1e6:.2f}M</b>" if y in focal_years else ""
-            for y, v in zip(ann_prod["ANIO"], ann_prod["PRODUCCION"])
-        ]
+        bar_colors = []
+        bar_labels = []
+        for y, v in zip(ann_prod["ANIO"], ann_prod["PRODUCCION"]):
+            if y == max_year:
+                bar_colors.append(SE_GUINDA)
+                bar_labels.append(f"<b>{v / 1e6:.2f}M</b>")
+            elif y == prev_year:
+                bar_colors.append(SE_VERDE)
+                bar_labels.append(f"<b>{v / 1e6:.2f}M</b>")
+            else:
+                bar_colors.append(SE_GRAY_MUTED)
+                bar_labels.append("")
 
         fig_1a = go.Figure(
             go.Bar(
@@ -516,11 +524,11 @@ with tab1:
                 marker_color=bar_colors,
                 text=bar_labels,
                 textposition="outside",
-                textfont=dict(size=11, color=SE_GUINDA_DARK),
-                hovertemplate="<b>Año %{x}</b><br>Ensamble: %{y:,.0f} unidades<extra></extra>",
+                textfont=dict(size=11, color=SE_TEXT),
+                hovertemplate="<b>%{x}</b><br>Assembly: %{y:,.0f} units<extra></extra>",
             )
         )
-        for shock_yr, shock_txt in [(2009, "Crisis 2009"), (2020, "Choque COVID-19")]:
+        for shock_yr, shock_txt in [(2009, "2009 Financial Crisis"), (2020, "2020 COVID-19 Shock")]:
             if shock_yr in ann_prod["ANIO"].values:
                 shock_val = ann_prod.loc[ann_prod["ANIO"] == shock_yr, "PRODUCCION"].iloc[0]
                 fig_1a.add_annotation(
@@ -535,18 +543,21 @@ with tab1:
                 )
 
         fig_1a.update_layout(
-            title=dict(
-                text=f"Ensamble Ligero Anual ({period_label}) — Foco en {prev_year}–{max_year}",
-                font=dict(size=14),
-            ),
+            title=dict(text=f"Annual Light-Vehicle Assembly ({period_label})", font=dict(size=14)),
             showlegend=False,
             xaxis=dict(title="", tickangle=-45),
-            yaxis=dict(title="Unidades Ensambladas", showgrid=True, gridcolor="#ECEFF3"),
+            yaxis=dict(title="Assembled Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_1a, height=390), use_container_width=True)
 
-    # Chart 1B: Segment Mix Stacked Bar (Highlight SUVs & Pick Ups; mute legacy cars in grays)
+    # Chart 1B: Assembly Mix by Vehicle Segment (Stacked Bar with Unit / Percentage toggle)
     with col_b:
+        mix_mode = st.radio(
+            "Segment Mix Display",
+            options=["Percentage Mix (%)", "Unit Volume"],
+            horizontal=True,
+            label_visibility="collapsed",
+        )
         seg_yr = (
             df_prod_sales.groupby(["ANIO", "SEG_CLEAN"], as_index=False)["PRODUCCION"]
             .sum()
@@ -556,71 +567,94 @@ with tab1:
 
         seg_order = [
             "SUVs",
-            "Pick Ups",
-            "Compactos",
-            "Subcompactos",
-            "De Lujo / Deportivos",
-            "Minivans / Otros",
+            "Pickups",
+            "Compacts",
+            "Subcompacts",
+            "Luxury / Sports",
+            "Minivans / Other",
         ]
+        # Highlight focal segments (SUVs & Pickups) in color; mute legacy segments in gray shades
         seg_palette = {
             "SUVs": SE_VERDE,
-            "Pick Ups": SE_OXFORD,
-            "Compactos": "#94A3B8",
-            "Subcompactos": SE_GRAY_MUTED,
-            "De Lujo / Deportivos": "#E2E8F0",
-            "Minivans / Otros": "#F1F5F9",
+            "Pickups": SE_GUINDA,
+            "Compacts": SE_GRAY_MID,
+            "Subcompacts": SE_GRAY_MUTED,
+            "Luxury / Sports": SE_GRAY_SUBTLE,
+            "Minivans / Other": "#F1F5F9",
         }
 
         fig_1b = go.Figure()
+        is_pct = mix_mode == "Percentage Mix (%)"
         for seg_name in seg_order:
             sub = seg_yr[seg_yr["SEG_CLEAN"] == seg_name].sort_values("ANIO")
             if sub.empty:
                 continue
+            y_vals = sub["SHARE"] if is_pct else sub["PRODUCCION"]
             labels_seg = [
-                f"<b>{sh:.0f}%</b>" if (seg_name == "SUVs" and yr == max_year) else ""
-                for yr, sh in zip(sub["ANIO"], sub["SHARE"])
+                (f"<b>{sh:.0f}%</b>" if is_pct else f"<b>{u / 1e6:.2f}M</b>")
+                if (seg_name == "SUVs" and yr == max_year)
+                else ""
+                for yr, sh, u in zip(sub["ANIO"], sub["SHARE"], sub["PRODUCCION"])
             ]
             fig_1b.add_trace(
                 go.Bar(
                     name=seg_name,
                     x=sub["ANIO"].astype(str),
-                    y=sub["SHARE"],
+                    y=y_vals,
                     marker_color=seg_palette[seg_name],
                     text=labels_seg,
                     textposition="inside",
                     textfont=dict(color="#FFFFFF", size=11),
-                    hovertemplate=f"<b>{seg_name} (%{{x}})</b><br>Participación: %{{y:.1f}}%<extra></extra>",
+                    hovertemplate=(
+                        f"<b>{seg_name} (%{{x}})</b><br>"
+                        + ("Share: %{y:.1f}%<extra></extra>" if is_pct else "Units: %{y:,.0f}<extra></extra>")
+                    ),
                 )
             )
 
         fig_1b.update_layout(
             barmode="stack",
-            title=dict(
-                text="Composición por Segmento (%) — Pivote hacia SUVs y Pick Ups",
-                font=dict(size=14),
-            ),
+            title=dict(text="Assembly Mix by Vehicle Segment", font=dict(size=14)),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
             xaxis=dict(title="", tickangle=-45),
-            yaxis=dict(title="Participación (%)", range=[0, 100], showgrid=True, gridcolor="#ECEFF3"),
+            yaxis=dict(
+                title="Share of Assembly (%)" if is_pct else "Assembled Units",
+                range=[0, 100] if is_pct else None,
+                showgrid=True,
+                gridcolor="#ECEFF3",
+            ),
         )
-        st.plotly_chart(apply_clean_layout(fig_1b, height=390), use_container_width=True)
+        st.plotly_chart(apply_clean_layout(fig_1b, height=358), use_container_width=True)
 
-    col_c, col_d = st.columns([1.0, 1.15])
+    col_c, col_d = st.columns([1.0, 1.1])
 
-    # Chart 1C: YoY Growth Bar Chart (Highlight shocks & latest year only)
+    # Chart 1C: YoY Assembly Growth by Segment (Highlight focal segments; gray for others; dashed gold industry line)
     with col_c:
-        ann_yoy = ann_prod.copy()
-        ann_yoy["YOY"] = ann_yoy["PRODUCCION"].pct_change() * 100
-        ann_yoy = ann_yoy.dropna(subset=["YOY"])
+        seg_comp = (
+            df_prod_sales[df_prod_sales["ANIO"].isin([prev_year, max_year])]
+            .groupby(["SEG_CLEAN", "ANIO"], as_index=False)["PRODUCCION"]
+            .sum()
+            .pivot(index="SEG_CLEAN", columns="ANIO", values="PRODUCCION")
+            .fillna(0)
+            .reset_index()
+        )
+        if prev_year not in seg_comp.columns:
+            seg_comp[prev_year] = 0.0
+        if max_year not in seg_comp.columns:
+            seg_comp[max_year] = 0.0
+
+        seg_comp = seg_comp[seg_comp[prev_year] > 0].copy()
+        seg_comp["YOY"] = (seg_comp[max_year] - seg_comp[prev_year]) / seg_comp[prev_year] * 100
+        seg_comp = seg_comp.sort_values("YOY", ascending=False)
+
+        total_yoy = ((prod_curr - prod_prev) / prod_prev * 100) if prod_prev > 0 else 0.0
+        focal_segs = {"SUVs", "Pickups"}
 
         yoy_colors = []
         yoy_labels = []
-        for yr, val in zip(ann_yoy["ANIO"], ann_yoy["YOY"]):
-            if yr == max_year:
+        for seg_n, val in zip(seg_comp["SEG_CLEAN"], seg_comp["YOY"]):
+            if seg_n in focal_segs:
                 yoy_colors.append(SE_VERDE if val >= 0 else SE_GUINDA)
-                yoy_labels.append(f"<b>{val:+.1f}%</b>")
-            elif yr in {2009, 2020}:
-                yoy_colors.append(SE_GUINDA)
                 yoy_labels.append(f"<b>{val:+.1f}%</b>")
             else:
                 yoy_colors.append(SE_GRAY_MUTED)
@@ -628,25 +662,37 @@ with tab1:
 
         fig_1c = go.Figure(
             go.Bar(
-                x=ann_yoy["ANIO"].astype(str),
-                y=ann_yoy["YOY"],
+                x=seg_comp["SEG_CLEAN"],
+                y=seg_comp["YOY"],
                 marker_color=yoy_colors,
                 text=yoy_labels,
                 textposition="outside",
-                textfont=dict(size=10),
-                hovertemplate="<b>Año %{x}</b><br>Variación Anual: %{y:+.1f}%<extra></extra>",
+                textfont=dict(size=11),
+                hovertemplate="<b>%{x}</b><br>YoY Growth: %{y:+.1f}%<extra></extra>",
             )
         )
         fig_1c.add_hline(y=0, line_width=1, line_color=SE_SLATE)
+        fig_1c.add_hline(
+            y=total_yoy,
+            line_dash="dash",
+            line_width=2,
+            line_color=SE_DORADO,
+            annotation_text=f"Total Industry Pace ({total_yoy:+.1f}%)",
+            annotation_position="top right",
+            annotation_font=dict(color=SE_DORADO, size=11),
+        )
         fig_1c.update_layout(
-            title=dict(text="Variación Anual del Ensamble (% YoY)", font=dict(size=14)),
+            title=dict(
+                text=f"YoY Assembly Growth by Segment ({max_year} vs. {prev_year})",
+                font=dict(size=14),
+            ),
             showlegend=False,
-            xaxis=dict(title="", tickangle=-45),
-            yaxis=dict(title="Cambio Anual (%)", showgrid=True, gridcolor="#ECEFF3"),
+            xaxis=dict(title=""),
+            yaxis=dict(title="YoY Change (%)", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_1c, height=380), use_container_width=True)
 
-    # Chart 1D: Top 10 Assembled Models (Sorted Horizontal Bar, Top 3 Highlighted)
+    # Chart 1D: Top 10 Assembled Nameplates (Descending Horizontal Bar, Top 3 in Guinda, rest Gray)
     with col_d:
         latest_models = (
             df_prod_sales[df_prod_sales["ANIO"] == max_year]
@@ -655,38 +701,38 @@ with tab1:
             .sort_values("PRODUCCION", ascending=False)
             .head(10)
         )
-        latest_models["ETIQUETA"] = latest_models["MARCA"] + " · " + latest_models["MODELO"]
-        top3_set = set(latest_models["ETIQUETA"].head(3))
+        latest_models["NAMEPLATE"] = latest_models["MARCA"] + " · " + latest_models["MODELO"]
+        top3_set = set(latest_models["NAMEPLATE"].head(3))
 
         m_colors = [
             SE_GUINDA if lbl in top3_set else SE_GRAY_MUTED
-            for lbl in latest_models["ETIQUETA"]
+            for lbl in latest_models["NAMEPLATE"]
         ]
         m_labels = [
             f"<b>{val:,.0f}</b>" if lbl in top3_set else ""
-            for lbl, val in zip(latest_models["ETIQUETA"], latest_models["PRODUCCION"])
+            for lbl, val in zip(latest_models["NAMEPLATE"], latest_models["PRODUCCION"])
         ]
 
         fig_1d = go.Figure(
             go.Bar(
                 x=latest_models["PRODUCCION"],
-                y=latest_models["ETIQUETA"],
+                y=latest_models["NAMEPLATE"],
                 orientation="h",
                 marker_color=m_colors,
                 text=m_labels,
                 textposition="outside",
                 textfont=dict(size=11, color=SE_GUINDA_DARK),
-                hovertemplate="<b>%{y}</b><br>Ensamble: %{x:,.0f} unidades<extra></extra>",
+                hovertemplate="<b>%{y}</b><br>Assembled: %{x:,.0f} units<extra></extra>",
             )
         )
         fig_1d.update_layout(
             title=dict(
-                text=f"Top 10 Modelos Ensamblados ({period_label} {max_year}) — Líderes Top 3",
+                text=f"Top 10 Assembled Nameplates ({period_label} {max_year})",
                 font=dict(size=14),
             ),
             showlegend=False,
             yaxis=dict(autorange="reversed", title=""),
-            xaxis=dict(title="Unidades Ensambladas", showgrid=True, gridcolor="#ECEFF3"),
+            xaxis=dict(title="Assembled Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_1d, height=380, margin_r=65), use_container_width=True)
 
@@ -698,17 +744,17 @@ with tab2:
     st.markdown(
         f"""
         <div class="insight-box">
-            <b>Exposición Comercial T-MEC:</b> Más de cuatro quintas partes de la exportación automotriz mexicana
-            tienen como destino <b>Estados Unidos</b>. Diversificar hacia Canadá, Europa y América Latina amortigua
-            riesgos arancelarios sin frenar la escala operativa.
+            <b>USMCA Trade Concentration:</b> Over 80% of Mexican light-vehicle exports ship to the
+            <b>United States</b>. Expanding secondary corridors to Canada, Europe, and Latin America mitigates
+            bilateral tariff exposure without sacrificing plant utilization.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    t2_c1, t2_c2 = st.columns([1.15, 1.0])
+    t2_c1, t2_c2 = st.columns([1.1, 1.0])
 
-    # Chart 2A: Dual-series U.S. vs Non-U.S. Export Trend
+    # Chart 2A: Export Trajectory: U.S. vs. Rest of World
     with t2_c1:
         exp_yr = (
             df_exp.groupby(["ANIO", "IS_USA"], as_index=False)["EXPORTACION"]
@@ -724,10 +770,10 @@ with tab2:
                 x=usa_df["ANIO"],
                 y=usa_df["EXPORTACION"],
                 mode="lines+markers",
-                name="Estados Unidos",
+                name="United States",
                 line=dict(color=SE_GUINDA, width=3),
                 marker=dict(size=6),
-                hovertemplate="<b>EE.UU. (%{x})</b><br>Exportación: %{y:,.0f}<extra></extra>",
+                hovertemplate="<b>U.S. (%{x})</b><br>Exports: %{y:,.0f}<extra></extra>",
             )
         )
         fig_2a.add_trace(
@@ -735,21 +781,21 @@ with tab2:
                 x=non_usa_df["ANIO"],
                 y=non_usa_df["EXPORTACION"],
                 mode="lines+markers",
-                name="Resto del Mundo",
+                name="Rest of World",
                 line=dict(color=SE_VERDE, width=3),
                 marker=dict(size=6),
-                hovertemplate="<b>Resto del Mundo (%{x})</b><br>Exportación: %{y:,.0f}<extra></extra>",
+                hovertemplate="<b>Rest of World (%{x})</b><br>Exports: %{y:,.0f}<extra></extra>",
             )
         )
         fig_2a.update_layout(
-            title=dict(text=f"Trayectoria de Exportación: EE.UU. vs. Resto del Mundo ({period_label})", font=dict(size=14)),
+            title=dict(text=f"Export Trajectory: U.S. vs. Rest of World ({period_label})", font=dict(size=14)),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
             xaxis=dict(title=""),
-            yaxis=dict(title="Unidades Exportadas", showgrid=True, gridcolor="#ECEFF3"),
+            yaxis=dict(title="Exported Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_2a, height=380), use_container_width=True)
 
-    # Chart 2B: Top Secondary Non-U.S. Destinations (Horizontal Sorted Highlight Bar Chart)
+    # Chart 2B: Top Non-U.S. Destinations (Top 3 highlighted in Teal, rest in Gray)
     with t2_c2:
         non_usa_dests = (
             df_exp[(df_exp["ANIO"] == max_year) & (~df_exp["IS_USA"])]
@@ -777,14 +823,14 @@ with tab2:
                 text=d_labels,
                 textposition="outside",
                 textfont=dict(size=11, color=SE_VERDE_DARK),
-                hovertemplate="<b>%{y}</b><br>Exportación: %{x:,.0f} unidades<extra></extra>",
+                hovertemplate="<b>%{y}</b><br>Exports: %{x:,.0f} units<extra></extra>",
             )
         )
         fig_2b.update_layout(
-            title=dict(text=f"Principales Destinos fuera de EE.UU. ({max_year}) — Top 3 Mercados", font=dict(size=14)),
+            title=dict(text=f"Top Non-U.S. Destinations ({period_label} {max_year})", font=dict(size=14)),
             showlegend=False,
             yaxis=dict(autorange="reversed", title=""),
-            xaxis=dict(title="Unidades Exportadas", showgrid=True, gridcolor="#ECEFF3"),
+            xaxis=dict(title="Exported Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_2b, height=380, margin_r=65), use_container_width=True)
 
@@ -823,8 +869,8 @@ with tab2:
             ),
             hovertemplate=(
                 "<b>%{text}</b><br>"
-                "Exportación Total: %{x:,.0f}<br>"
-                "Dependencia EE.UU.: %{y:.1f}%<extra></extra>"
+                "Total Exports: %{x:,.0f}<br>"
+                "U.S. Share: %{y:.1f}%<extra></extra>"
             ),
         )
     )
@@ -832,13 +878,13 @@ with tab2:
         y=80,
         line_dash="dash",
         line_color=SE_GUINDA,
-        annotation_text="Umbral Alta Exposición Arancelaria (80% EE.UU.)",
+        annotation_text="High Tariff Exposure Threshold (80% U.S. Share)",
         annotation_position="bottom right",
     )
     fig_2c.update_layout(
-        title=dict(text=f"Matriz de Exposición Arancelaria por Armadora ({max_year})", font=dict(size=14)),
-        xaxis=dict(title="Volumen Total Exportado (Unidades)", showgrid=True, gridcolor="#ECEFF3"),
-        yaxis=dict(title="Participación EE.UU. (%)", range=[0, 108], showgrid=True, gridcolor="#ECEFF3"),
+        title=dict(text=f"Automaker Tariff Exposure Matrix ({period_label} {max_year})", font=dict(size=14)),
+        xaxis=dict(title="Total Export Volume (Units)", showgrid=True, gridcolor="#ECEFF3"),
+        yaxis=dict(title="U.S. Export Share (%)", range=[0, 108], showgrid=True, gridcolor="#ECEFF3"),
     )
     st.plotly_chart(apply_clean_layout(fig_2c, height=390), use_container_width=True)
 
@@ -850,150 +896,174 @@ with tab3:
     st.markdown(
         f"""
         <div class="insight-box">
-            <b>Balance Mercado Interno vs. Plataforma Exportadora:</b> Mientras armadoras de volumen exportador
-            destinan más del 85% de su producción al exterior, marcas con fuerte red de distribución local sostienen
-            el abasto doméstico en México.
+            <b>Export vs. Domestic Market Orientation:</b> Export-led segments (SUVs and Pickups) channel
+            over 85% of output abroad, whereas compact and subcompact platforms anchor domestic retail supply.
         </div>
         """,
         unsafe_allow_html=True,
     )
 
-    t3_c1, t3_c2 = st.columns([1.15, 1.0])
+    t3_c1, t3_c2 = st.columns([1.05, 1.05])
 
-    # Chart 3A: Domestic Retail vs Export Allocation by Top Automakers (Highlight Top 3 OEMs)
+    # Chart 3A: Export vs. Domestic Orientation by Segment (Stacked Bar; highlight focal segments, mute others)
     with t3_c1:
-        ps_oem = (
+        seg_sales = (
             df_prod_sales[df_prod_sales["ANIO"] == max_year]
-            .groupby("MARCA", as_index=False)
-            .agg(PRODUCCION=("PRODUCCION", "sum"), VENTAS=("VENTAS", "sum"))
-        )
-        ex_oem = (
-            df_exp[df_exp["ANIO"] == max_year]
-            .groupby("MARCA", as_index=False)["EXPORTACION"]
+            .groupby("SEG_CLEAN", as_index=False)["VENTAS"]
             .sum()
         )
-        oem_split = pd.merge(ps_oem, ex_oem, on="MARCA", how="outer").fillna(0)
-        oem_split["TOTAL_ACT"] = oem_split["EXPORTACION"] + oem_split["VENTAS"]
-        oem_split = oem_split.sort_values("TOTAL_ACT", ascending=False).head(10)
+        seg_exp = (
+            df_exp[df_exp["ANIO"] == max_year]
+            .groupby("SEG_CLEAN", as_index=False)["EXPORTACION"]
+            .sum()
+        )
+        seg_orient = pd.merge(seg_exp, seg_sales, on="SEG_CLEAN", how="outer").fillna(0)
+        seg_orient["TOTAL"] = seg_orient["EXPORTACION"] + seg_orient["VENTAS"]
+        seg_orient = seg_orient[seg_orient["TOTAL"] > 0].sort_values("TOTAL", ascending=False)
 
-        top3_oems = set(oem_split["MARCA"].head(3))
-        exp_colors = [SE_GUINDA if m in top3_oems else SE_GRAY_MUTED for m in oem_split["MARCA"]]
-        dom_colors = [SE_OXFORD if m in top3_oems else SE_GRAY_SUBTLE for m in oem_split["MARCA"]]
-        exp_labels = [
-            f"<b>{v:,.0f}</b>" if m in top3_oems else ""
-            for m, v in zip(oem_split["MARCA"], oem_split["EXPORTACION"])
+        focal_orient = {"SUVs", "Pickups"}
+        exp_seg_colors = [SE_GUINDA if s in focal_orient else SE_GRAY_MID for s in seg_orient["SEG_CLEAN"]]
+        dom_seg_colors = [SE_OXFORD if s in focal_orient else SE_GRAY_SUBTLE for s in seg_orient["SEG_CLEAN"]]
+        exp_seg_labels = [
+            f"<b>{v / 1e3:.0f}k</b>" if s in focal_orient else ""
+            for s, v in zip(seg_orient["SEG_CLEAN"], seg_orient["EXPORTACION"])
         ]
 
         fig_3a = go.Figure()
         fig_3a.add_trace(
             go.Bar(
-                name="Exportación (Top 3 en Guinda)",
-                y=oem_split["MARCA"],
-                x=oem_split["EXPORTACION"],
-                orientation="h",
-                marker_color=exp_colors,
-                text=exp_labels,
+                name="Exports (Focal: SUVs & Pickups)",
+                x=seg_orient["SEG_CLEAN"],
+                y=seg_orient["EXPORTACION"],
+                marker_color=exp_seg_colors,
+                text=exp_seg_labels,
                 textposition="inside",
                 textfont=dict(color="#FFFFFF", size=10),
-                hovertemplate="<b>%{y}</b><br>Exportación: %{x:,.0f}<extra></extra>",
+                hovertemplate="<b>%{x}</b><br>Exports: %{y:,.0f}<extra></extra>",
             )
         )
         fig_3a.add_trace(
             go.Bar(
-                name="Ventas Internas (Top 3 en Azul Oxford)",
-                y=oem_split["MARCA"],
-                x=oem_split["VENTAS"],
-                orientation="h",
-                marker_color=dom_colors,
-                hovertemplate="<b>%{y}</b><br>Ventas Internas: %{x:,.0f}<extra></extra>",
+                name="Domestic Retail Sales",
+                x=seg_orient["SEG_CLEAN"],
+                y=seg_orient["VENTAS"],
+                marker_color=dom_seg_colors,
+                hovertemplate="<b>%{x}</b><br>Domestic Retail: %{y:,.0f}<extra></extra>",
             )
         )
         fig_3a.update_layout(
             barmode="stack",
-            title=dict(text=f"Asignación Exportación vs. Mercado Interno ({max_year}) — Top 10 Armadoras", font=dict(size=14)),
+            title=dict(text=f"Export vs. Domestic Orientation ({period_label} {max_year})", font=dict(size=14)),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=10)),
-            yaxis=dict(autorange="reversed", title=""),
-            xaxis=dict(title="Unidades", showgrid=True, gridcolor="#ECEFF3"),
+            xaxis=dict(title=""),
+            yaxis=dict(title="Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_3a, height=390), use_container_width=True)
 
-    # Chart 3B: Automaker Production Ranking Bump Chart (Highlight Top 3)
+    # Chart 3B: Domestic Retail Sales by Automaker (Top 3 in Guinda, ranks 4-10 in Gray)
     with t3_c2:
-        recent_years = sorted(df_prod_sales["ANIO"].unique())[-6:]
-        rank_df = (
-            df_prod_sales[df_prod_sales["ANIO"].isin(recent_years)]
-            .groupby(["ANIO", "MARCA"], as_index=False)["PRODUCCION"]
+        dom_oem = (
+            df_prod_sales[df_prod_sales["ANIO"] == max_year]
+            .groupby("MARCA", as_index=False)["VENTAS"]
             .sum()
+            .sort_values("VENTAS", ascending=False)
+            .head(10)
         )
-        rank_df = rank_df[rank_df["PRODUCCION"] > 0].copy()
-        rank_df["RANK"] = rank_df.groupby("ANIO")["PRODUCCION"].rank(ascending=False, method="min")
-        top_curr_brands = (
-            rank_df[rank_df["ANIO"] == max_year]
-            .sort_values("RANK")
-            .head(8)["MARCA"]
-            .tolist()
-        )
-        rank_plot = rank_df[rank_df["MARCA"].isin(top_curr_brands)]
+        top3_retail = set(dom_oem["MARCA"].head(3))
+        r_colors = [
+            SE_GUINDA if b in top3_retail else SE_GRAY_MUTED
+            for b in dom_oem["MARCA"]
+        ]
+        r_labels = [
+            f"<b>{v:,.0f}</b>" if b in top3_retail else ""
+            for b, v in zip(dom_oem["MARCA"], dom_oem["VENTAS"])
+        ]
 
-        bump_highlight = {}
-        if len(top_curr_brands) >= 1:
-            bump_highlight[top_curr_brands[0]] = SE_GUINDA
-        if len(top_curr_brands) >= 2:
-            bump_highlight[top_curr_brands[1]] = SE_VERDE
-        if len(top_curr_brands) >= 3:
-            bump_highlight[top_curr_brands[2]] = SE_OXFORD
-
-        fig_3b = go.Figure()
-        for brand in reversed(top_curr_brands):
-            sub_b = rank_plot[rank_plot["MARCA"] == brand].sort_values("ANIO")
-            is_hi = brand in bump_highlight
-            fig_3b.add_trace(
-                go.Scatter(
-                    x=sub_b["ANIO"].astype(str),
-                    y=sub_b["RANK"],
-                    mode="lines+markers",
-                    name=brand,
-                    line=dict(
-                        color=bump_highlight.get(brand, SE_GRAY_MUTED),
-                        width=3 if is_hi else 1.5,
-                    ),
-                    marker=dict(size=8 if is_hi else 5),
-                    hovertemplate=f"<b>{brand} (%{{x}})</b><br>Posición Nacional: #%{{y:.0f}}<extra></extra>",
-                )
+        fig_3b = go.Figure(
+            go.Bar(
+                x=dom_oem["VENTAS"],
+                y=dom_oem["MARCA"],
+                orientation="h",
+                marker_color=r_colors,
+                text=r_labels,
+                textposition="outside",
+                textfont=dict(size=11, color=SE_GUINDA_DARK),
+                hovertemplate="<b>%{y}</b><br>Domestic Retail: %{x:,.0f} units<extra></extra>",
             )
+        )
         fig_3b.update_layout(
-            title=dict(text="Evolución de Ranking de Ensamble (Últimos 6 Años)", font=dict(size=14)),
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0, font=dict(size=10)),
-            xaxis=dict(title=""),
-            yaxis=dict(title="Posición (#1 = Líder)", autorange="reversed", dtick=1, showgrid=True, gridcolor="#ECEFF3"),
+            title=dict(text=f"Domestic Retail Sales by Automaker ({period_label} {max_year})", font=dict(size=14)),
+            showlegend=False,
+            yaxis=dict(autorange="reversed", title=""),
+            xaxis=dict(title="Retail Units Sold", showgrid=True, gridcolor="#ECEFF3"),
         )
-        st.plotly_chart(apply_clean_layout(fig_3b, height=390), use_container_width=True)
+        st.plotly_chart(apply_clean_layout(fig_3b, height=390, margin_r=65), use_container_width=True)
 
-    # Chart 3C: Head-to-Head Assembly vs Retail Sales Scatter
-    oem_scatter = ps_oem[(ps_oem["PRODUCCION"] > 0) | (ps_oem["VENTAS"] > 0)].copy()
-    oem_scatter["IS_TOP"] = oem_scatter["MARCA"].isin(top3_oems)
-    q75_ventas = oem_scatter["VENTAS"].quantile(0.75) if not oem_scatter.empty else 0
-    fig_3c = go.Figure(
-        go.Scatter(
-            x=oem_scatter["PRODUCCION"],
-            y=oem_scatter["VENTAS"],
-            mode="markers+text",
-            text=np.where(oem_scatter["IS_TOP"] | (oem_scatter["VENTAS"] > q75_ventas), oem_scatter["MARCA"], ""),
-            textposition="top center",
-            marker=dict(
-                size=11,
-                color=np.where(oem_scatter["IS_TOP"], SE_GUINDA, SE_SLATE),
-                opacity=0.85,
-            ),
-            hovertemplate="<b>%{text}</b><br>Ensamble: %{x:,.0f}<br>Ventas Internas: %{y:,.0f}<extra></extra>",
+    # Chart 3C: Head-to-Head Benchmark
+    st.markdown("#### Head-to-Head Automaker Benchmark")
+    oem_rank_list = (
+        df_prod_sales[df_prod_sales["ANIO"] == max_year]
+        .groupby("MARCA", as_index=False)["PRODUCCION"]
+        .sum()
+        .sort_values("PRODUCCION", ascending=False)["MARCA"]
+        .tolist()
+    )
+    if len(oem_rank_list) >= 2:
+        h1, h2 = st.columns(2)
+        with h1:
+            peer_a = st.selectbox("Automaker A (Primary)", options=oem_rank_list, index=0)
+        with h2:
+            peer_b = st.selectbox("Automaker B (Benchmark)", options=oem_rank_list, index=1)
+
+        ps_all = (
+            df_prod_sales[df_prod_sales["ANIO"] == max_year]
+            .groupby("MARCA", as_index=False)
+            .agg(PRODUCCION=("PRODUCCION", "sum"), VENTAS=("VENTAS", "sum"))
         )
-    )
-    fig_3c.update_layout(
-        title=dict(text=f"Comparativo Operativo: Ensamble Nacional vs. Ventas al Público ({max_year})", font=dict(size=14)),
-        xaxis=dict(title="Unidades Ensambladas en México", showgrid=True, gridcolor="#ECEFF3"),
-        yaxis=dict(title="Ventas al Público en México", showgrid=True, gridcolor="#ECEFF3"),
-    )
-    st.plotly_chart(apply_clean_layout(fig_3c, height=360), use_container_width=True)
+        ps_all = ps_all[(ps_all["PRODUCCION"] > 0) | (ps_all["VENTAS"] > 0)].copy()
+
+        peer_colors = []
+        peer_sizes = []
+        peer_labels = []
+        for m in ps_all["MARCA"]:
+            if m == peer_a:
+                peer_colors.append(SE_GUINDA)
+                peer_sizes.append(16)
+                peer_labels.append(f"<b>{m}</b>")
+            elif m == peer_b:
+                peer_colors.append(SE_VERDE)
+                peer_sizes.append(16)
+                peer_labels.append(f"<b>{m}</b>")
+            else:
+                peer_colors.append(SE_GRAY_MUTED)
+                peer_sizes.append(9)
+                peer_labels.append("")
+
+        fig_3c = go.Figure(
+            go.Scatter(
+                x=ps_all["PRODUCCION"],
+                y=ps_all["VENTAS"],
+                mode="markers+text",
+                text=peer_labels,
+                textposition="top center",
+                customdata=ps_all["MARCA"],
+                marker=dict(
+                    size=peer_sizes,
+                    color=peer_colors,
+                    line=dict(width=1, color="#FFFFFF"),
+                ),
+                hovertemplate="<b>%{customdata}</b><br>Assembly: %{x:,.0f}<br>Domestic Retail: %{y:,.0f}<extra></extra>",
+            )
+        )
+        fig_3c.update_layout(
+            title=dict(
+                text=f"Head-to-Head Benchmark: {peer_a} vs. {peer_b} ({period_label} {max_year})",
+                font=dict(size=14),
+            ),
+            xaxis=dict(title="Mexican Assembly Volume (Units)", showgrid=True, gridcolor="#ECEFF3"),
+            yaxis=dict(title="Domestic Retail Sales (Units)", showgrid=True, gridcolor="#ECEFF3"),
+        )
+        st.plotly_chart(apply_clean_layout(fig_3c, height=360), use_container_width=True)
 
 
 # ------------------------------------------------------------------------------
@@ -1003,9 +1073,9 @@ with tab4:
     st.markdown(
         f"""
         <div class="insight-box">
-            <b>Ritmo Mensual y Continuidad Operativa:</b> Los paros técnicos de verano (julio) y cierre de año
-            (diciembre) marcan la estacionalidad natural de planta. La curva acumulada permite monitorear si
-            <b>{max_year}</b> mantiene ritmo récord frente a <b>{prev_year}</b>.
+            <b>Monthly Cadence & Operational Continuity:</b> Summer retooling shutdowns (July) and year-end
+            plant closures (December) define baseline seasonality. Tracking cumulative YTD assembly shows whether
+            <b>{max_year}</b> holds pace against <b>{prev_year}</b>.
         </div>
         """,
         unsafe_allow_html=True,
@@ -1013,7 +1083,7 @@ with tab4:
 
     t4_c1, t4_c2 = st.columns([1.15, 1.0])
 
-    # Chart 4A: Monthly Seasonality Heatmap
+    # Chart 4A: Monthly Assembly Seasonality Heatmap
     with t4_c1:
         hm_df = (
             df_prod_sales[df_prod_sales["ANIO"] >= max(min_year, max_year - 11)]
@@ -1029,18 +1099,18 @@ with tab4:
                 x=x_months,
                 y=piv_hm.index.astype(str),
                 colorscale=[[0.0, "#F8FAFC"], [0.5, SE_OXFORD], [1.0, SE_GUINDA]],
-                colorbar=dict(title="Unidades"),
-                hovertemplate="<b>%{y} · %{x}</b><br>Ensamble: %{z:,.0f}<extra></extra>",
+                colorbar=dict(title="Units"),
+                hovertemplate="<b>%{y} · %{x}</b><br>Assembly: %{z:,.0f}<extra></extra>",
             )
         )
         fig_4a.update_layout(
-            title=dict(text="Mapa de Calor de Estacionalidad Mensual de Ensamble", font=dict(size=14)),
+            title=dict(text="Monthly Assembly Seasonality Heatmap", font=dict(size=14)),
             xaxis=dict(title=""),
-            yaxis=dict(title="Año"),
+            yaxis=dict(title="Year"),
         )
         st.plotly_chart(apply_clean_layout(fig_4a, height=400), use_container_width=True)
 
-    # Chart 4B: Cumulative YTD Pace Line Chart
+    # Chart 4B: Cumulative YTD Assembly Pace
     with t4_c2:
         cum_df = (
             df_prod_sales.groupby(["ANIO", "MES"], as_index=False)["PRODUCCION"]
@@ -1068,28 +1138,27 @@ with tab4:
                     opacity=l_op,
                     showlegend=(yr in {prev_year, max_year}),
                     line=dict(color=l_color, width=l_width),
-                    hovertemplate=f"<b>Año {yr} (%{{x}})</b><br>Acumulado: %{{y:,.0f}}<extra></extra>",
+                    hovertemplate=f"<b>{yr} (%{{x}})</b><br>Cumulative: %{{y:,.0f}}<extra></extra>",
                 )
             )
         fig_4b.update_layout(
-            title=dict(text=f"Ritmo Acumulado Mensual ({max_year} vs. {prev_year} e Histórico)", font=dict(size=14)),
+            title=dict(text=f"Cumulative YTD Assembly Pace ({max_year} vs. {prev_year})", font=dict(size=14)),
             legend=dict(orientation="h", yanchor="bottom", y=1.02, x=0),
             xaxis=dict(title=""),
-            yaxis=dict(title="Unidades Acumuladas", showgrid=True, gridcolor="#ECEFF3"),
+            yaxis=dict(title="Cumulative Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_4b, height=400), use_container_width=True)
 
 
 # ------------------------------------------------------------------------------
-# TAB 5: TARIFF WATERFALL & POLICY LEVERS (ACT PAGE)
+# TAB 5: TARIFF WATERFALL & POLICY LEVERS
 # ------------------------------------------------------------------------------
 with tab5:
     st.markdown(
         f"""
         <div class="insight-box">
-            <b>Simulador de Sensibilidad Arancelaria y Política Industrial:</b> Ajuste los parámetros de choque
-            externo y palancas de absorción para estimar el impacto neto sobre el volumen de ensamble
-            ({period_label} {max_year}).
+            <b>Tariff Sensitivity & Industrial Policy Simulator:</b> Adjust external shock and absorption levers
+            below to stress-test net Mexican light-vehicle assembly ({period_label} {max_year}).
         </div>
         """,
         unsafe_allow_html=True,
@@ -1098,7 +1167,7 @@ with tab5:
     s1, s2, s3 = st.columns(3)
     with s1:
         tariff_shock_pct = st.slider(
-            "Choque Arancelario EE.UU. (% caída en envíos a EE.UU.)",
+            "U.S. Tariff Shock (% drop in U.S.-bound exports)",
             min_value=0,
             max_value=30,
             value=10,
@@ -1106,7 +1175,7 @@ with tab5:
         )
     with s2:
         diversification_pct = st.slider(
-            "Diversificación No-EE.UU. (% expansión otros destinos)",
+            "Non-U.S. Diversification (% expansion in other markets)",
             min_value=0,
             max_value=40,
             value=15,
@@ -1114,7 +1183,7 @@ with tab5:
         )
     with s3:
         domestic_stim_pct = st.slider(
-            "Estímulo Mercado Interno / Contenido Regional (%)",
+            "Domestic Market Stimulus (% lift in local retail)",
             min_value=0,
             max_value=25,
             value=8,
@@ -1133,42 +1202,43 @@ with tab5:
 
     wf_c1, wf_c2 = st.columns([1.35, 1.0])
 
+    # Chart 5A: Assembly Stress-Test Waterfall (Crimson, Teal, Gold)
     with wf_c1:
         fig_wf = go.Figure(
             go.Waterfall(
                 orientation="v",
                 measure=["absolute", "relative", "relative", "relative", "total"],
                 x=[
-                    f"Base {max_year}",
-                    "Choque Arancelario EE.UU.",
-                    "Diversificación Global",
-                    "Estímulo Interno",
-                    "Ensamble Proyectado",
+                    f"{max_year} Baseline",
+                    "U.S. Tariff Shock",
+                    "Non-U.S. Diversification",
+                    "Domestic Stimulus",
+                    "Projected Assembly",
                 ],
                 y=[base_vol, impact_tariff, impact_divers, impact_dom, projected_vol],
                 text=[
-                    f"{base_vol / 1e6:.2f}M",
-                    f"{impact_tariff:+,.0f}",
-                    f"{impact_divers:+,.0f}",
-                    f"{impact_dom:+,.0f}",
-                    f"{projected_vol / 1e6:.2f}M",
+                    f"<b>{base_vol / 1e6:.2f}M</b>",
+                    f"<b>{impact_tariff:+,.0f}</b>",
+                    f"<b>{impact_divers:+,.0f}</b>",
+                    f"<b>{impact_dom:+,.0f}</b>",
+                    f"<b>{projected_vol / 1e6:.2f}M</b>",
                 ],
                 textposition="outside",
                 connector=dict(line=dict(color=SE_GRAY_MUTED, width=1.5)),
                 decreasing=dict(marker=dict(color=SE_GUINDA)),
                 increasing=dict(marker=dict(color=SE_VERDE)),
-                totals=dict(marker=dict(color=SE_OXFORD)),
-                hovertemplate="<b>%{x}</b><br>Impacto / Volumen: %{y:,.0f} unidades<extra></extra>",
+                totals=dict(marker=dict(color=SE_DORADO)),
+                hovertemplate="<b>%{x}</b><br>Volume / Delta: %{y:,.0f} units<extra></extra>",
             )
         )
         fig_wf.update_layout(
             title=dict(
-                text=f"Cascada de Impacto Neto en Ensamble ({net_diff:+,.0f} uds | {net_pct:+.1f}%)",
+                text=f"Assembly Stress-Test Waterfall ({net_diff:+,.0f} units | {net_pct:+.1f}%)",
                 font=dict(size=14),
             ),
             showlegend=False,
             xaxis=dict(title=""),
-            yaxis=dict(title="Unidades", showgrid=True, gridcolor="#ECEFF3"),
+            yaxis=dict(title="Units", showgrid=True, gridcolor="#ECEFF3"),
         )
         st.plotly_chart(apply_clean_layout(fig_wf, height=400), use_container_width=True)
 
@@ -1177,29 +1247,29 @@ with tab5:
             f"""
             <div class="policy-card alert" style="margin-bottom: 0.75rem;">
                 <div style="font-weight: 800; color: {SE_GUINDA}; font-size: 0.95rem;">
-                    1. Blindaje de Reglas de Origen T-MEC
+                    1. USMCA Rules-of-Origin Compliance Shield
                 </div>
                 <p style="font-size: 0.86rem; margin-top: 0.35rem; margin-bottom: 0;">
-                    Priorizar auditorías de Valor de Contenido Regional (75% VCR) y acero/aluminio en armadoras
-                    con exposición mayor al 80% hacia EE.UU. para evitar aranceles NMF.
+                    Prioritize 75% Regional Value Content (RVC) and steel/aluminum traceability audits for
+                    automakers with &gt;80% U.S. export dependency to prevent MFN tariff exposure.
                 </p>
             </div>
             <div class="policy-card" style="margin-bottom: 0.75rem;">
                 <div style="font-weight: 800; color: {SE_VERDE}; font-size: 0.95rem;">
-                    2. Aceleración Logística hacia Mercados No-EE.UU.
+                    2. Non-U.S. Ro-Ro Port Corridor Acceleration
                 </div>
                 <p style="font-size: 0.86rem; margin-top: 0.35rem; margin-bottom: 0;">
-                    Habilitar corredores portuarios Ro-Ro (Veracruz, Lázaro Cárdenas, Altamira) hacia Canadá,
-                    Unión Europea y Alianza del Pacífico para absorber hasta {abs(impact_divers):,.0f} unidades adicionales.
+                    Expand maritime Ro-Ro capacity at Veracruz, Lázaro Cárdenas, and Altamira toward Canada,
+                    the EU, and Pacific Alliance markets to absorb up to {abs(impact_divers):,.0f} additional units.
                 </p>
             </div>
-            <div class="policy-card">
-                <div style="font-weight: 800; color: {SE_OXFORD}; font-size: 0.95rem;">
-                    3. Renovación Vehicular y Financiamiento Interno
+            <div class="policy-card gold">
+                <div style="font-weight: 800; color: {SE_DORADO}; font-size: 0.95rem;">
+                    3. Domestic Fleet Renewal & Local Content Credit
                 </div>
                 <p style="font-size: 0.86rem; margin-top: 0.35rem; margin-bottom: 0;">
-                    Impulsar esquemas de renovación de flota ligera con proveeduría nacional para fortalecer
-                    la absorción doméstica (+{impact_dom:,.0f} unidades proyectadas).
+                    Deploy targeted financing for domestic light-vehicle fleet modernization tied to Mexican
+                    Tier-1/Tier-2 supplier content (+{impact_dom:,.0f} projected domestic units).
                 </p>
             </div>
             """,
