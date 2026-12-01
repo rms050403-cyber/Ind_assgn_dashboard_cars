@@ -815,7 +815,7 @@ with tab1:
         st.markdown(
             f"""
             <p class="chart-title">4. Top 10 Assembled Nameplates in Mexico ({period_tag})</p>
-            <p class="chart-sub">Top 3 assembly leaders highlighted vs. ranks 4–10</p>
+            <p class="chart-sub">Top 2 assembly leaders highlighted vs. ranks 3–10</p>
             """,
             unsafe_allow_html=True,
         )
@@ -830,19 +830,19 @@ with tab1:
         )
         top_models["LABEL_NAME"] = top_models["MODELO"].str.rstrip("-") + " (" + top_models["MARCA"] + ")"
         top_models["TIER"] = np.where(
-            top_models.index >= len(top_models) - 3,
-            "Top 3 Nameplates",
-            "Ranks 4–10",
+            top_models.index >= len(top_models) - 2,
+            "Top 2 Nameplates",
+            "Ranks 3–10",
         )
 
         fig_models = go.Figure()
         for tier_label, tier_col in [
-            ("Top 3 Nameplates", SE_GUINDA),
-            ("Ranks 4–10", SE_GRAY_MUTED),
+            ("Top 2 Nameplates", SE_GUINDA),
+            ("Ranks 3–10", SE_GRAY_MUTED),
         ]:
             sub_m = top_models[top_models["TIER"] == tier_label]
             if not sub_m.empty:
-                is_top3 = tier_label == "Top 3 Nameplates"
+                is_top2 = tier_label == "Top 2 Nameplates"
                 fig_models.add_trace(
                     go.Bar(
                         x=sub_m["PRODUCCION"],
@@ -853,7 +853,7 @@ with tab1:
                         customdata=sub_m["SEG_CLEAN"],
                         text=[fmt_units(v) for v in sub_m["PRODUCCION"]],
                         textposition="outside",
-                        textfont=dict(size=10, color=SE_TEXT if is_top3 else SE_SLATE),
+                        textfont=dict(size=10, color=SE_TEXT if is_top2 else SE_SLATE),
                         hovertemplate="<b>%{y}</b><br>Segment: %{customdata}<br>Assembled: %{x:,.0f} units<extra></extra>",
                     )
                 )
