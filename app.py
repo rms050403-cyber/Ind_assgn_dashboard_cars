@@ -34,6 +34,21 @@ MONTH_NAMES = {
     7: "Jul", 8: "Ago", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dic",
 }
 
+MONTH_TEXT_MAP = {
+    "ENE": 1, "JAN": 1,
+    "FEB": 2,
+    "MAR": 3,
+    "ABR": 4, "APR": 4,
+    "MAY": 5,
+    "JUN": 6,
+    "JUL": 7,
+    "AGO": 8, "AUG": 8,
+    "SEP": 9, "SET": 9,
+    "OCT": 10,
+    "NOV": 11,
+    "DIC": 12, "DEC": 12,
+}
+
 # ==============================================================================
 # 2. CUSTOM INSTITUTIONAL CSS
 # ==============================================================================
@@ -162,6 +177,23 @@ st.markdown(
 # ==============================================================================
 # 3. DATA LOADING & GRAIN-SAFE DEDUPLICATION
 # ==============================================================================
+def parse_month_value(val):
+    if pd.isna(val):
+        return np.nan
+    s = str(val).strip().upper()
+    if not s:
+        return np.nan
+    try:
+        m = int(float(s))
+        return m if 1 <= m <= 12 else np.nan
+    except ValueError:
+        pass
+    for prefix, num in MONTH_TEXT_MAP.items():
+        if s.startswith(prefix) or prefix in s:
+            return num
+    return np.nan
+
+
 def clean_segment(seg: str) -> str:
     s = str(seg).strip().upper()
     if "SUV" in s or "UTILIT" in s:
@@ -195,14 +227,22 @@ def load_raiavl_data():
     df = pd.read_csv(data_path, low_memory=False)
     df.columns = [c.strip().upper() for c in df.columns]
 
+    if "AÑO" in df.columns and "ANIO" not in df.columns:
+        df = df.rename(columns={"AÑO": "ANIO"})
+
     for col in ["UNI_VEH_PRODUCCION", "UNI_VEH_VENTAS", "UNI_VEH_EXPORTACION"]:
         if col not in df.columns:
             df[col] = 0
         df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0)
 
-    df["ANIO"] = pd.to_numeric(df["ANIO"], errors="coerce").astype("Int64")
-    df["MES"] = pd.to_numeric(df["MES"], errors="coerce").astype("Int64")
+    df["ANIO"] = pd.to_numeric(df["ANIO"], errors="coerce")
+    df["MES"] = df["MES"].apply(parse_month_value)
     df = df.dropna(subset=["ANIO", "MES"]).copy()
+
+    if df.empty:
+        st.error("No se pudieron interpretar las columnas ANIO y MES del archivo RAIAVL.")
+        st.stop()
+
     df["ANIO"] = df["ANIO"].astype(int)
     df["MES"] = df["MES"].astype(int)
 
@@ -238,11 +278,12 @@ with st.sidebar:
     )
 
     min_year = int(df_raw["ANIO"].min())
+    default_start = max(min_year, 2010) if max_year > 2010 else min_year
     year_range = st.slider(
         "Ventana Histórica",
         min_value=min_year,
         max_value=max_year,
-        value=(max(min_year, 2010), max_year),
+        value=(default_start, max_year),
     )
 
     all_brands = sorted(df_raw["MARCA"].unique().tolist())
@@ -408,7 +449,7 @@ with k4:
 
 st.markdown("<div style='height: 0.85rem;'></div>", unsafe_allow_html=True)
 
-# Helper for clean Plotly layout
+
 def apply_clean_layout(fig: go.Figure, height: int = 380, margin_r: int = 35) -> go.Figure:
     fig.update_layout(
         template="simple_white",
@@ -464,7 +505,7 @@ with tab1:
             SE_GUINDA if y in focal_years else SE_GRAY_MUTED for y in ann_prod["ANIO"]
         ]
         bar_labels = [
-            f"{v / 1e6:.2f}M" if y in focal_years else ""
+            f"<b>{v / 1e6:.2f}M</b>" if y in focal_years else ""
             for y, v in zip(ann_prod["ANIO"], ann_prod["PRODUCCION"])
         ]
 
@@ -475,11 +516,10 @@ with tab1:
                 marker_color=bar_colors,
                 text=bar_labels,
                 textposition="outside",
-                textfont=dict(size=11, color=SE_GUINDA_DARK, weight="bold"),
+                textfont=dict(size=11, color=SE_GUINDA_DARK),
                 hovertemplate="<b>Año %{x}</b><br>Ensamble: %{y:,.0f} unidades<extra></extra>",
             )
         )
-        # Shock callout annotations when in range
         for shock_yr, shock_txt in [(2009, "Crisis 2009"), (2020, "Choque COVID-19")]:
             if shock_yr in ann_prod["ANIO"].values:
                 shock_val = ann_prod.loc[ann_prod["ANIO"] == shock_yr, "PRODUCCION"].iloc[0]
@@ -537,7 +577,7 @@ with tab1:
             if sub.empty:
                 continue
             labels_seg = [
-                f"{sh:.0f}%" if (seg_name == "SUVs" and yr == max_year) else ""
+                f"<b>{sh:.0f}%</b>" if (seg_name == "SUVs" and yr == max_year) else ""
                 for yr, sh in zip(sub["ANIO"], sub["SHARE"])
             ]
             fig_1b.add_trace(
@@ -548,7 +588,7 @@ with tab1:
                     marker_color=seg_palette[seg_name],
                     text=labels_seg,
                     textposition="inside",
-                    textfont=dict(color="#FFFFFF", size=11, weight="bold"),
+                    textfont=dict(color="#FFFFFF", size=11),
                     hovertemplate=f"<b>{seg_name} (%{{x}})</b><br>Participación: %{{y:.1f}}%<extra></extra>",
                 )
             )
@@ -578,10 +618,10 @@ with tab1:
         for yr, val in zip(ann_yoy["ANIO"], ann_yoy["YOY"]):
             if yr == max_year:
                 yoy_colors.append(SE_VERDE if val >= 0 else SE_GUINDA)
-                yoy_labels.append(f"{val:+.1f}%")
+                yoy_labels.append(f"<b>{val:+.1f}%</b>")
             elif yr in {2009, 2020}:
                 yoy_colors.append(SE_GUINDA)
-                yoy_labels.append(f"{val:+.1f}%")
+                yoy_labels.append(f"<b>{val:+.1f}%</b>")
             else:
                 yoy_colors.append(SE_GRAY_MUTED)
                 yoy_labels.append("")
@@ -593,7 +633,7 @@ with tab1:
                 marker_color=yoy_colors,
                 text=yoy_labels,
                 textposition="outside",
-                textfont=dict(size=10, weight="bold"),
+                textfont=dict(size=10),
                 hovertemplate="<b>Año %{x}</b><br>Variación Anual: %{y:+.1f}%<extra></extra>",
             )
         )
@@ -623,7 +663,7 @@ with tab1:
             for lbl in latest_models["ETIQUETA"]
         ]
         m_labels = [
-            f"{val:,.0f}" if lbl in top3_set else ""
+            f"<b>{val:,.0f}</b>" if lbl in top3_set else ""
             for lbl, val in zip(latest_models["ETIQUETA"], latest_models["PRODUCCION"])
         ]
 
@@ -635,7 +675,7 @@ with tab1:
                 marker_color=m_colors,
                 text=m_labels,
                 textposition="outside",
-                textfont=dict(size=11, color=SE_GUINDA_DARK, weight="bold"),
+                textfont=dict(size=11, color=SE_GUINDA_DARK),
                 hovertemplate="<b>%{y}</b><br>Ensamble: %{x:,.0f} unidades<extra></extra>",
             )
         )
@@ -724,7 +764,7 @@ with tab2:
             for d in non_usa_dests["PAIS_DESTINO"]
         ]
         d_labels = [
-            f"{v:,.0f}" if d in top3_dests else ""
+            f"<b>{v:,.0f}</b>" if d in top3_dests else ""
             for d, v in zip(non_usa_dests["PAIS_DESTINO"], non_usa_dests["EXPORTACION"])
         ]
 
@@ -736,7 +776,7 @@ with tab2:
                 marker_color=d_colors,
                 text=d_labels,
                 textposition="outside",
-                textfont=dict(size=11, color=SE_VERDE_DARK, weight="bold"),
+                textfont=dict(size=11, color=SE_VERDE_DARK),
                 hovertemplate="<b>%{y}</b><br>Exportación: %{x:,.0f} unidades<extra></extra>",
             )
         )
@@ -840,7 +880,7 @@ with tab3:
         exp_colors = [SE_GUINDA if m in top3_oems else SE_GRAY_MUTED for m in oem_split["MARCA"]]
         dom_colors = [SE_OXFORD if m in top3_oems else SE_GRAY_SUBTLE for m in oem_split["MARCA"]]
         exp_labels = [
-            f"{v:,.0f}" if m in top3_oems else ""
+            f"<b>{v:,.0f}</b>" if m in top3_oems else ""
             for m, v in zip(oem_split["MARCA"], oem_split["EXPORTACION"])
         ]
 
@@ -854,7 +894,7 @@ with tab3:
                 marker_color=exp_colors,
                 text=exp_labels,
                 textposition="inside",
-                textfont=dict(color="#FFFFFF", size=10, weight="bold"),
+                textfont=dict(color="#FFFFFF", size=10),
                 hovertemplate="<b>%{y}</b><br>Exportación: %{x:,.0f}<extra></extra>",
             )
         )
@@ -932,12 +972,13 @@ with tab3:
     # Chart 3C: Head-to-Head Assembly vs Retail Sales Scatter
     oem_scatter = ps_oem[(ps_oem["PRODUCCION"] > 0) | (ps_oem["VENTAS"] > 0)].copy()
     oem_scatter["IS_TOP"] = oem_scatter["MARCA"].isin(top3_oems)
+    q75_ventas = oem_scatter["VENTAS"].quantile(0.75) if not oem_scatter.empty else 0
     fig_3c = go.Figure(
         go.Scatter(
             x=oem_scatter["PRODUCCION"],
             y=oem_scatter["VENTAS"],
             mode="markers+text",
-            text=np.where(oem_scatter["IS_TOP"] | (oem_scatter["VENTAS"] > oem_scatter["VENTAS"].quantile(0.75)), oem_scatter["MARCA"], ""),
+            text=np.where(oem_scatter["IS_TOP"] | (oem_scatter["VENTAS"] > q75_ventas), oem_scatter["MARCA"], ""),
             textposition="top center",
             marker=dict(
                 size=11,
