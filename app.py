@@ -5,7 +5,7 @@ import plotly.graph_objects as go
 import streamlit as st
 
 # ==============================================================================
-# 1. PAGE CONFIG & SECRETARÍA DE ECONOMÍA INSTITUTIONAL PALETTE (gob.mx/se)
+# 1. PAGE CONFIG & COLORBLIND-SAFE INSTITUTIONAL PALETTE (GUINDA + OKABE-ITO)
 # ==============================================================================
 st.set_page_config(
     page_title="SE · Mexican Light-Vehicle Industry (RAIAVL)",
@@ -14,14 +14,18 @@ st.set_page_config(
     initial_sidebar_state="collapsed",
 )
 
-# Official Gob.mx / Secretaría de Economía tones tuned for clear hue & value separation
-SE_GUINDA = "#691C32"       # Official Gob.mx Guinda (Tariff exposure / Contraction / U.S.)
-SE_GUINDA_DARK = "#4A0E20"  # Deep Guinda for hero gradient anchor
-SE_VERDE = "#1B7A63"        # Institutional Emerald-Verde (distinct from Guinda in hue & lightness)
-SE_VERDE_DARK = "#104C3E"   # Deep Verde for hero gradient & active tab pill
-SE_VERDE_LIGHT = "#E6F3F0"
-SE_DORADO = "#B38A36"       # Official Gob.mx Dorado (Benchmarks / Totals / Compacts)
-SE_OXFORD = "#3B5978"       # Institutional Steel-Oxford (Subcompacts / Secondary series)
+# Colorblind-safe palette (Deuteranopia / Protanopia / Tritanopia verified):
+# Pairs Institutional Guinda (#8B1E3F) with Okabe-Ito Cobalt Blue (#0072B2),
+# Warm Gold (#E69F00), and Sky Blue (#56B4E9) — zero red/green confusion.
+SE_GUINDA = "#8B1E3F"       # Institutional Guinda-Crimson (Tariff exposure / Contraction / U.S.)
+SE_GUINDA_DARK = "#591026"  # Deep Guinda for hero gradient anchor
+SE_BLUE = "#0072B2"         # Okabe-Ito Cobalt Blue (Expansion / Non-U.S. / Domestic)
+SE_BLUE_DARK = "#004C7A"    # Deep Cobalt for hero gradient & active tab pill
+SE_BLUE_LIGHT = "#E0F2FE"   # Soft Ice-Blue pill background
+SE_GOLD = "#E69F00"         # Okabe-Ito Warm Gold (Benchmarks / Totals / Compacts)
+SE_SKY = "#56B4E9"          # Okabe-Ito Sky Blue (Subcompacts / Secondary series)
+SE_PURPLE = "#CC79A7"       # Okabe-Ito Reddish-Purple (Peer benchmark series)
+SE_ORANGE = "#D55E00"       # Okabe-Ito Vermilion (Peer benchmark series)
 SE_SLATE = "#64748B"
 SE_BG = "#F6F7F9"
 SE_CARD = "#FFFFFF"
@@ -41,10 +45,10 @@ st.markdown(
         max-width: 1340px;
     }}
 
-    /* Institutional Hero Banner (Secretaría de Economía) */
+    /* Institutional Hero Banner (Guinda to Cobalt Blue — Colorblind-Safe) */
     .se-hero {{
-        background: linear-gradient(125deg, {SE_GUINDA_DARK} 0%, {SE_GUINDA} 52%, {SE_VERDE_DARK} 100%);
-        border-bottom: 4px solid {SE_DORADO};
+        background: linear-gradient(125deg, {SE_GUINDA_DARK} 0%, {SE_GUINDA} 52%, {SE_BLUE_DARK} 100%);
+        border-bottom: 4px solid {SE_GOLD};
         border-radius: 16px;
         padding: 1.5rem 1.85rem;
         color: #FFFFFF;
@@ -56,7 +60,7 @@ st.markdown(
         font-weight: 700;
         letter-spacing: 0.12em;
         text-transform: uppercase;
-        color: #EBD8B0;
+        color: #FDE68A;
         margin-bottom: 0.3rem;
     }}
     .se-title {{
@@ -77,8 +81,8 @@ st.markdown(
         gap: 0.9rem;
     }}
     .hero-kpi-box {{
-        background: rgba(255, 255, 255, 0.11);
-        border: 1px solid rgba(255, 255, 255, 0.22);
+        background: rgba(255, 255, 255, 0.12);
+        border: 1px solid rgba(255, 255, 255, 0.24);
         border-radius: 12px;
         padding: 0.75rem 0.95rem;
         backdrop-filter: blur(4px);
@@ -87,7 +91,7 @@ st.markdown(
         font-size: 0.70rem;
         text-transform: uppercase;
         letter-spacing: 0.06em;
-        color: #EBD8B0;
+        color: #FDE68A;
         font-weight: 700;
     }}
     .hero-kpi-val {{
@@ -99,7 +103,7 @@ st.markdown(
     }}
     .hero-kpi-sub {{
         font-size: 0.75rem;
-        color: rgba(255, 255, 255, 0.86);
+        color: rgba(255, 255, 255, 0.88);
         margin-top: 0.1rem;
     }}
 
@@ -133,9 +137,9 @@ st.markdown(
         color: {SE_TEXT};
     }}
     .stTabs [aria-selected="true"] {{
-        background: linear-gradient(135deg, {SE_VERDE} 0%, {SE_VERDE_DARK} 100%) !important;
+        background: linear-gradient(135deg, {SE_BLUE} 0%, {SE_BLUE_DARK} 100%) !important;
         color: #FFFFFF !important;
-        box-shadow: 0 3px 10px rgba(27, 122, 99, 0.26);
+        box-shadow: 0 3px 10px rgba(0, 114, 178, 0.28);
     }}
 
     /* Section Headers */
@@ -171,7 +175,7 @@ st.markdown(
         position: relative;
         background: {SE_CARD};
         border: 1px solid #E2E8F0;
-        border-top: 3px solid {SE_VERDE};
+        border-top: 3px solid {SE_BLUE};
         border-radius: 12px;
         padding: 0.9rem 1.05rem;
         box-shadow: 0 2px 6px rgba(15, 23, 42, 0.03);
@@ -199,8 +203,8 @@ st.markdown(
         padding: 0.16rem 0.52rem;
         border-radius: 999px;
     }}
-    .pill-neg {{ background: #F9EBEF; color: {SE_GUINDA}; }}
-    .pill-pos {{ background: {SE_VERDE_LIGHT}; color: {SE_VERDE_DARK}; }}
+    .pill-neg {{ background: #FCE7F3; color: {SE_GUINDA}; }}
+    .pill-pos {{ background: {SE_BLUE_LIGHT}; color: {SE_BLUE_DARK}; }}
 
     /* Chart Titles & Chart-Specific Micro-Caveats */
     .chart-title {{
@@ -219,7 +223,7 @@ st.markdown(
         color: {SE_SLATE};
         background: #FFFFFF;
         border: 1px solid #E2E8F0;
-        border-left: 3px solid {SE_DORADO};
+        border-left: 3px solid {SE_GOLD};
         padding: 0.38rem 0.68rem;
         border-radius: 0 8px 8px 0;
         margin-top: -0.25rem;
@@ -230,7 +234,7 @@ st.markdown(
     .rec-card {{
         background: {SE_CARD};
         border: 1px solid #E2E8F0;
-        border-top: 3px solid {SE_VERDE};
+        border-top: 3px solid {SE_BLUE};
         border-radius: 12px;
         padding: 1rem 1.1rem;
         height: 100%;
@@ -243,12 +247,12 @@ st.markdown(
         letter-spacing: 0.06em;
         padding: 0.16rem 0.5rem;
         border-radius: 6px;
-        background: {SE_VERDE_LIGHT};
-        color: {SE_VERDE_DARK};
+        background: {SE_BLUE_LIGHT};
+        color: {SE_BLUE_DARK};
         margin-bottom: 0.42rem;
     }}
-    .rec-tag.guinda {{ background: #F9EBEF; color: {SE_GUINDA}; }}
-    .rec-tag.dorado {{ background: #FBF5E8; color: #8C6820; }}
+    .rec-tag.guinda {{ background: #FCE7F3; color: {SE_GUINDA}; }}
+    .rec-tag.gold {{ background: #FEF3C7; color: #92400E; }}
     .rec-title {{
         font-size: 1.00rem;
         font-weight: 800;
@@ -475,7 +479,6 @@ non_us_yoy = pct_delta(non_us_curr, non_us_prev)
 tot_exp_curr = us_curr + non_us_curr
 us_dep_pct = (us_curr / tot_exp_curr * 100.0) if tot_exp_curr > 0 else 0.0
 
-# SUV metrics (with automatic fallback to leading segment only if user filters out SUVs)
 suv_curr = ps.loc[(ps["ANIO"] == max_year) & (ps["SEG_CLEAN"] == "SUVs"), "PRODUCCION"].sum()
 suv_exp_curr = ex.loc[(ex["ANIO"] == max_year) & (ex["SEG_CLEAN"] == "SUVs"), "EXPORTACION"].sum()
 suv_sales_curr = ps.loc[(ps["ANIO"] == max_year) & (ps["SEG_CLEAN"] == "SUVs"), "VENTAS"].sum()
@@ -514,7 +517,7 @@ period_tag = f"Jan–Oct {max_year} YTD" if ytd_mode else f"Full Year {max_year}
 
 
 # ==============================================================================
-# 5. SINGLE INTEGRATED HERO HEADER (Secretaría de Economía Institutional Theme)
+# 5. SINGLE INTEGRATED HERO HEADER (Colorblind-Safe Guinda + Cobalt Blue)
 # ==============================================================================
 st.markdown(
     f"""
@@ -551,7 +554,7 @@ st.markdown(
 
 
 # ==============================================================================
-# 6. FIVE STORYTELLING CHAPTERS (13 VISUALIZATIONS WITH EXPLICIT LEGENDS)
+# 6. FIVE STORYTELLING CHAPTERS (13 COLORBLIND-SAFE VISUALIZATIONS)
 # ==============================================================================
 tab1, tab2, tab3, tab4, tab5 = st.tabs(
     [
@@ -563,12 +566,12 @@ tab1, tab2, tab3, tab4, tab5 = st.tabs(
     ]
 )
 
-# Shared segment palette (Secretaría de Economía institutional tones with clear separation)
+# Okabe-Ito + Institutional Guinda segment palette (high contrast, zero green)
 SEG_PALETTE = {
     "SUVs": SE_GUINDA,
-    "Pickups": SE_VERDE,
-    "Compacts": SE_DORADO,
-    "Subcompacts": SE_OXFORD,
+    "Pickups": SE_BLUE,
+    "Compacts": SE_GOLD,
+    "Subcompacts": SE_SKY,
     "Other": "#94A3B8",
 }
 
@@ -610,7 +613,7 @@ with tab1:
         )
         cat_styles = [
             ("Historical (2015–2024)", "#CBD5E1"),
-            (f"{prev_year} Benchmark", SE_VERDE),
+            (f"{prev_year} Benchmark", SE_BLUE),
             (f"{max_year} Tariff Pullback", SE_GUINDA),
         ]
         fig_ann = go.Figure()
@@ -759,7 +762,7 @@ with tab1:
 
             fig_seg_yoy = go.Figure()
             for dir_label, dir_col, mask in [
-                ("YoY Expansion (>0%)", SE_VERDE, seg_yoy_df["YOY"] >= 0),
+                ("YoY Expansion (>0%)", SE_BLUE, seg_yoy_df["YOY"] >= 0),
                 ("YoY Contraction (<0%)", SE_GUINDA, seg_yoy_df["YOY"] < 0),
             ]:
                 sub_y = seg_yoy_df[mask]
@@ -780,10 +783,10 @@ with tab1:
             fig_seg_yoy.add_vline(
                 x=prod_yoy,
                 line_dash="dash",
-                line_color=SE_DORADO,
+                line_color=SE_GOLD,
                 annotation_text=f"Total {prod_yoy:+.1f}%",
                 annotation_position="top",
-                annotation_font=dict(size=10, color=SE_DORADO),
+                annotation_font=dict(size=10, color="#B45309"),
             )
             min_x = min(seg_yoy_df["YOY"].min(), prod_yoy)
             max_x = max(seg_yoy_df["YOY"].max(), 0)
@@ -870,7 +873,7 @@ with tab2:
     st.markdown(
         f"""
         <div class="sec-header">
-            <span class="sec-badge" style="background-color:{SE_VERDE};">02</span>
+            <span class="sec-badge" style="background-color:{SE_BLUE};">02</span>
             <h2 class="sec-title">Trade Divergence &amp; Automaker Tariff Exposure</h2>
         </div>
         <div class="sec-caption">U.S. shipments contracted while Latin America and Europe absorbed assembly capacity.</div>
@@ -896,7 +899,10 @@ with tab2:
         exp_trend["DEST"] = np.where(exp_trend["IS_USA"], "United States", "Non-U.S. Markets")
 
         fig_trade = go.Figure()
-        for dest_label, line_col in [("United States", SE_GUINDA), ("Non-U.S. Markets", SE_VERDE)]:
+        for dest_label, line_col, sym, dash_st in [
+            ("United States", SE_GUINDA, "circle", "solid"),
+            ("Non-U.S. Markets", SE_BLUE, "diamond", "dash"),
+        ]:
             d_sub = exp_trend[exp_trend["DEST"] == dest_label].sort_values("ANIO")
             fig_trade.add_trace(
                 go.Scatter(
@@ -904,8 +910,8 @@ with tab2:
                     y=d_sub["EXPORTACION"],
                     mode="lines+markers+text",
                     name=dest_label,
-                    line=dict(color=line_col, width=3),
-                    marker=dict(size=6, color=line_col),
+                    line=dict(color=line_col, width=3, dash=dash_st),
+                    marker=dict(size=7, color=line_col, symbol=sym),
                     text=[
                         fmt_units(v) if y in (year_range[0], max_year) else ""
                         for y, v in zip(d_sub["ANIO"], d_sub["EXPORTACION"])
@@ -966,7 +972,7 @@ with tab2:
                     x=top_dest["EXPORTACION"],
                     y=top_dest["PAIS_DESTINO"],
                     orientation="h",
-                    marker_color=SE_VERDE,
+                    marker_color=SE_BLUE,
                     text=top_dest["LABEL"],
                     textposition="outside",
                     textfont=dict(size=10, color=SE_TEXT),
@@ -1023,9 +1029,9 @@ with tab2:
     avg_us_share = us_dep_pct if us_dep_pct > 0 else 77.6
 
     fig_quad = go.Figure()
-    for grp_label, grp_col, grp_mask in [
-        (f"High U.S. Exposure (≥{avg_us_share:.1f}%)", SE_GUINDA, oem_mat["US_SHARE"] >= avg_us_share),
-        (f"More Diversified (<{avg_us_share:.1f}%)", SE_VERDE, oem_mat["US_SHARE"] < avg_us_share),
+    for grp_label, grp_col, grp_sym, grp_mask in [
+        (f"High U.S. Exposure (≥{avg_us_share:.1f}%)", SE_GUINDA, "circle", oem_mat["US_SHARE"] >= avg_us_share),
+        (f"More Diversified (<{avg_us_share:.1f}%)", SE_BLUE, "diamond", oem_mat["US_SHARE"] < avg_us_share),
     ]:
         sub_q = oem_mat[grp_mask]
         if not sub_q.empty:
@@ -1041,6 +1047,7 @@ with tab2:
                     marker=dict(
                         size=np.clip(np.sqrt(sub_q["PRODUCCION"].clip(lower=1000)) / 18.0, 14, 52),
                         color=grp_col,
+                        symbol=grp_sym,
                         opacity=0.86,
                         line=dict(width=1.5, color="white"),
                     ),
@@ -1056,10 +1063,10 @@ with tab2:
     fig_quad.add_hline(
         y=avg_us_share,
         line_dash="dash",
-        line_color=SE_DORADO,
+        line_color=SE_GOLD,
         annotation_text=f"Industry U.S. Share ({avg_us_share:.1f}%)",
         annotation_position="bottom right",
-        annotation_font=dict(size=10, color=SE_DORADO),
+        annotation_font=dict(size=10, color="#B45309"),
     )
     fig_quad.update_layout(
         height=360,
@@ -1080,7 +1087,7 @@ with tab3:
     st.markdown(
         f"""
         <div class="sec-header">
-            <span class="sec-badge" style="background-color:{SE_DORADO};">03</span>
+            <span class="sec-badge" style="background-color:#B45309;">03</span>
             <h2 class="sec-title">Two-Speed Segment Split &amp; Automaker Peer Benchmark</h2>
         </div>
         <div class="sec-caption">Export-reliant SUVs vs. domestically absorbed Subcompacts, plus brand ranking dynamics.</div>
@@ -1127,7 +1134,7 @@ with tab3:
                 x=seg_split["DOM_PCT"],
                 name="Domestic Retail (Mexico)",
                 orientation="h",
-                marker_color=SE_VERDE,
+                marker_color=SE_BLUE,
                 text=[f"{v:.1f}%" if v >= 12 else "" for v in seg_split["DOM_PCT"]],
                 textposition="inside",
                 textfont=dict(color="white", size=10),
@@ -1178,11 +1185,20 @@ with tab3:
         )
         bump_df["RANK"] = bump_df.groupby("ANIO")["PRODUCCION"].rank(ascending=False, method="min")
 
-        bump_palette = [SE_GUINDA, SE_VERDE, SE_DORADO, SE_OXFORD, "#7C3AED", "#B45309", "#475569"]
+        # 7 Okabe-Ito colorblind-safe colors + distinct marker symbols
+        bump_styles = [
+            (SE_GUINDA, "circle"),
+            (SE_BLUE, "diamond"),
+            (SE_GOLD, "square"),
+            (SE_SKY, "triangle-up"),
+            (SE_PURPLE, "cross"),
+            (SE_ORANGE, "star"),
+            ("#475569", "pentagon"),
+        ]
         fig_bump = go.Figure()
         for idx, brand in enumerate(top_oems):
             b_sub = bump_df[bump_df["MARCA"] == brand].sort_values("ANIO")
-            col = bump_palette[idx % len(bump_palette)]
+            col, sym = bump_styles[idx % len(bump_styles)]
             fig_bump.add_trace(
                 go.Scatter(
                     x=b_sub["ANIO"],
@@ -1190,7 +1206,7 @@ with tab3:
                     mode="lines+markers+text",
                     name=brand,
                     line=dict(color=col, width=2.8),
-                    marker=dict(size=7, color=col),
+                    marker=dict(size=8, color=col, symbol=sym),
                     text=[f"#{int(r)}" if y == max_year else "" for y, r in zip(b_sub["ANIO"], b_sub["RANK"])],
                     textposition="middle right",
                     textfont=dict(size=10, color=col),
@@ -1242,7 +1258,10 @@ with tab3:
             .sum()
         )
         fig_hh = go.Figure()
-        for brand_name, col_hex, txt_pos in [(oem_a, SE_GUINDA, "top center"), (oem_b, SE_VERDE, "bottom center")]:
+        for brand_name, col_hex, txt_pos, sym, dash_st in [
+            (oem_a, SE_GUINDA, "top center", "circle", "solid"),
+            (oem_b, SE_BLUE, "bottom center", "diamond", "dash"),
+        ]:
             sub_h = hh_hist[hh_hist["MARCA"] == brand_name].sort_values("ANIO")
             fig_hh.add_trace(
                 go.Scatter(
@@ -1250,8 +1269,8 @@ with tab3:
                     y=sub_h[col_m],
                     mode="lines+markers+text",
                     name=brand_name,
-                    line=dict(color=col_hex, width=3),
-                    marker=dict(size=6, color=col_hex),
+                    line=dict(color=col_hex, width=3, dash=dash_st),
+                    marker=dict(size=7, color=col_hex, symbol=sym),
                     text=[fmt_units(v) if y == max_year else "" for y, v in zip(sub_h["ANIO"], sub_h[col_m])],
                     textposition=txt_pos,
                     textfont=dict(size=10, color=col_hex),
@@ -1317,6 +1336,7 @@ with tab4:
         x_months = [MONTH_SHORT[m] for m in range(1, 13)]
         y_years = [str(y) for y in heat_piv.index]
 
+        # Colorblind-safe sequential luminance ramp (Cream -> Gold -> Guinda)
         fig_heat = go.Figure(
             data=[
                 go.Heatmap(
@@ -1325,8 +1345,8 @@ with tab4:
                     y=y_years,
                     colorscale=[
                         [0.0, "#F8FAFC"],
-                        [0.35, "#EBD8B0"],
-                        [0.70, SE_DORADO],
+                        [0.35, "#FDE68A"],
+                        [0.70, SE_GOLD],
                         [1.0, SE_GUINDA],
                     ],
                     hovertemplate="<b>%{y} · %{x}</b><br>Assembly: %{z:,.0f} units<extra></extra>",
@@ -1368,7 +1388,10 @@ with tab4:
         )
 
         fig_cum = go.Figure()
-        for yr, col_c, w_c in [(max_year, SE_GUINDA, 3.2), (prev_year, SE_VERDE, 2.8)]:
+        for yr, col_c, w_c, sym_c, dash_c in [
+            (max_year, SE_GUINDA, 3.2, "circle", "solid"),
+            (prev_year, SE_BLUE, 2.8, "diamond", "dash"),
+        ]:
             sub_c = cum_df[cum_df["ANIO"] == yr]
             if not sub_c.empty:
                 fig_cum.add_trace(
@@ -1377,8 +1400,8 @@ with tab4:
                         y=sub_c["CUM_PROD"],
                         mode="lines+markers",
                         name=str(yr),
-                        line=dict(color=col_c, width=w_c),
-                        marker=dict(size=6, color=col_c),
+                        line=dict(color=col_c, width=w_c, dash=dash_c),
+                        marker=dict(size=6, color=col_c, symbol=sym_c),
                         hovertemplate=f"<b>{yr} (%{{x}} YTD)</b><br>Cumulative: %{{y:,.0f}} units<extra></extra>",
                     )
                 )
@@ -1389,8 +1412,8 @@ with tab4:
                     y=avg_hist["CUM_PROD"],
                     mode="lines+markers",
                     name=f"2022–{prev_year} Avg",
-                    line=dict(color=SE_DORADO, width=2.2, dash="dot"),
-                    marker=dict(size=5, color=SE_DORADO),
+                    line=dict(color=SE_GOLD, width=2.4, dash="dot"),
+                    marker=dict(size=6, color=SE_GOLD, symbol="square"),
                     hovertemplate=f"<b>2022–{prev_year} Avg (%{{x}} YTD)</b><br>Cumulative: %{{y:,.0f}} units<extra></extra>",
                 )
             )
@@ -1413,7 +1436,7 @@ with tab5:
     st.markdown(
         f"""
         <div class="sec-header">
-            <span class="sec-badge" style="background-color:{SE_VERDE};">05</span>
+            <span class="sec-badge" style="background-color:{SE_BLUE};">05</span>
             <h2 class="sec-title">Tariff Waterfall Simulator &amp; Policy Levers</h2>
         </div>
         <div class="sec-caption">Stress-test U.S. tariff contraction against non-U.S. diversification and domestic incentives.</div>
@@ -1486,17 +1509,17 @@ with tab5:
                     textposition="outside",
                     textfont=dict(size=10, color=SE_TEXT),
                     connector={"line": {"color": "#CBD5E1", "width": 1.5}},
-                    increasing={"marker": {"color": SE_VERDE}},
+                    increasing={"marker": {"color": SE_BLUE}},
                     decreasing={"marker": {"color": SE_GUINDA}},
-                    totals={"marker": {"color": SE_DORADO}},
+                    totals={"marker": {"color": SE_GOLD}},
                     showlegend=False,
                 )
             ]
         )
         for wf_lbl, wf_col in [
-            ("Baseline / Projected Total", SE_DORADO),
+            ("Baseline / Projected Total", SE_GOLD),
             ("Negative Tariff Shock", SE_GUINDA),
-            ("Positive Diversification / Stimulus", SE_VERDE),
+            ("Positive Diversification / Stimulus", SE_BLUE),
         ]:
             fig_wf.add_trace(
                 go.Scatter(
@@ -1572,8 +1595,8 @@ with tab5:
     with r3:
         st.markdown(
             f"""
-            <div class="rec-card" style="border-top-color:{SE_DORADO};">
-                <span class="rec-tag dorado">03 · Domestic Anchor</span>
+            <div class="rec-card" style="border-top-color:{SE_GOLD};">
+                <span class="rec-tag gold">03 · Domestic Anchor</span>
                 <div class="rec-title">Strengthen Local Fleet Renewal</div>
                 <div class="rec-stats">
                     <div class="rec-stat-box">
