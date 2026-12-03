@@ -318,6 +318,14 @@ MONTH_SHORT = {
     7: "Jul", 8: "Aug", 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec",
 }
 
+SEG_SINGULAR = {
+    "SUVs": "SUV",
+    "Pickups": "Pickup",
+    "Compacts": "Compact",
+    "Subcompacts": "Subcompact",
+    "Minivans": "Minivan",
+}
+
 
 def normalize_segment(val: str) -> str:
     if pd.isna(val):
@@ -829,6 +837,7 @@ with tab1:
             .reset_index(drop=True)
         )
         top_models["LABEL_NAME"] = top_models["MODELO"].str.rstrip("-") + " (" + top_models["MARCA"] + ")"
+        top_models["SEG_TAG"] = top_models["SEG_CLEAN"].map(lambda s: SEG_SINGULAR.get(s, s))
         is_top2 = top_models.index >= len(top_models) - 2
         bar_colors_m = np.where(is_top2, SE_GUINDA, SE_GRAY_MUTED)
 
@@ -839,12 +848,15 @@ with tab1:
                     y=top_models["LABEL_NAME"],
                     orientation="h",
                     marker_color=bar_colors_m,
-                    customdata=top_models["SEG_CLEAN"],
-                    text=[fmt_units(v) for v in top_models["PRODUCCION"]],
+                    customdata=top_models["SEG_TAG"],
+                    text=[
+                        f"{fmt_units(v)} · {seg}"
+                        for v, seg in zip(top_models["PRODUCCION"], top_models["SEG_TAG"])
+                    ],
                     textposition="outside",
                     textfont=dict(size=10, color=SE_TEXT),
                     showlegend=False,
-                    hovertemplate="<b>%{y}</b><br>Segment: %{customdata}<br>Assembled: %{x:,.0f} units<extra></extra>",
+                    hovertemplate="<b>%{y}</b><br>Type: %{customdata}<br>Assembled: %{x:,.0f} units<extra></extra>",
                 )
             ]
         )
@@ -857,7 +869,7 @@ with tab1:
             xaxis=dict(
                 showgrid=True,
                 gridcolor="#F1F5F9",
-                range=[0, top_models["PRODUCCION"].max() * 1.18],
+                range=[0, top_models["PRODUCCION"].max() * 1.28],
                 tickformat=".2s",
             ),
             yaxis=dict(
