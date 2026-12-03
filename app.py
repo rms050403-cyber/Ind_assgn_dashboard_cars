@@ -22,11 +22,11 @@ SE_GUINDA_DARK = "#591026"  # Deep Guinda for hero gradient anchor
 SE_BLUE = "#0072B2"         # Okabe-Ito Cobalt Blue (Expansion / Non-U.S. / Domestic)
 SE_BLUE_DARK = "#004C7A"    # Deep Cobalt for hero gradient & active tab pill
 SE_BLUE_LIGHT = "#E0F2FE"   # Soft Ice-Blue pill background
-SE_GOLD = "#E69F00"         # Okabe-Ito Warm Gold (Benchmarks / Totals / Compacts)
-SE_SKY = "#56B4E9"          # Okabe-Ito Sky Blue (Subcompacts / Secondary series)
-SE_PURPLE = "#CC79A7"       # Okabe-Ito Reddish-Purple (Peer benchmark series)
-SE_ORANGE = "#D55E00"       # Okabe-Ito Vermilion (Peer benchmark series)
-SE_GRAY_MUTED = "#CBD5E1"   # Neutral Gray for non-focal bars
+SE_GOLD = "#E69F00"         # Okabe-Ito Warm Gold (Benchmarks / Totals / Ford Surge)
+SE_SKY = "#56B4E9"          # Okabe-Ito Sky Blue (Secondary series)
+SE_PURPLE = "#CC79A7"       # Okabe-Ito Reddish-Purple (Secondary series)
+SE_ORANGE = "#D55E00"       # Okabe-Ito Vermilion (Secondary series)
+SE_GRAY_MUTED = "#CBD5E1"   # Neutral Gray for non-focal bars/lines
 SE_GRAY_MID = "#94A3B8"     # Medium Gray for secondary stacked segments
 SE_GRAY_LIGHT = "#E2E8F0"   # Light Gray for baseline stacked segments
 SE_SLATE = "#64748B"
@@ -839,12 +839,14 @@ with tab1:
         top_models["LABEL_NAME"] = top_models["MODELO"].str.rstrip("-") + " (" + top_models["MARCA"] + ")"
         top_models["CAR_TYPE"] = top_models["SEG_CLEAN"].map(lambda s: SEG_SINGULAR.get(s, s))
 
+        # Match exact segment color palette from Chart 2
         car_type_colors = {
             "SUV": SE_GUINDA,
             "Pickup": SE_BLUE,
-            "Compact": SE_GOLD,
-            "Subcompact": SE_SKY,
-            "Minivan": SE_PURPLE,
+            "Compact": SE_GRAY_MID,
+            "Subcompact": SE_GRAY_MUTED,
+            "Minivan": SE_GRAY_LIGHT,
+            "Other": SE_GRAY_LIGHT,
         }
         ordered_types = [
             t for t in ["SUV", "Pickup", "Compact", "Subcompact", "Minivan"]
@@ -863,7 +865,7 @@ with tab1:
                     y=sub_m["LABEL_NAME"],
                     name=c_type,
                     orientation="h",
-                    marker_color=car_type_colors.get(c_type, SE_GRAY_MID),
+                    marker_color=car_type_colors.get(c_type, SE_GRAY_LIGHT),
                     text=[fmt_units(v) for v in sub_m["PRODUCCION"]],
                     textposition="outside",
                     textfont=dict(size=10, color=SE_TEXT),
@@ -1204,7 +1206,7 @@ with tab3:
         st.markdown(
             f"""
             <p class="chart-title">9. Automaker Production Rank Trajectory (Bump Chart)</p>
-            <p class="chart-sub">Annual assembly ranking among top 7 automakers</p>
+            <p class="chart-sub">Highlighted: Nissan (#2→#1), GM (#1→#2) &amp; Ford (#7→#3) · Other top-7 brands muted</p>
             """,
             unsafe_allow_html=True,
         )
@@ -1216,49 +1218,105 @@ with tab3:
             .head(7)["MARCA"]
             .tolist()
         )
+        min_bump_yr = max(year_range[0], 2018)
         bump_df = (
-            ps[(ps["ANIO"].between(max(year_range[0], 2018), year_range[1])) & (ps["MARCA"].isin(top_oems))]
+            ps[(ps["ANIO"].between(min_bump_yr, year_range[1])) & (ps["MARCA"].isin(top_oems))]
             .groupby(["ANIO", "MARCA"], as_index=False)["PRODUCCION"]
             .sum()
         )
         bump_df["RANK"] = bump_df.groupby("ANIO")["PRODUCCION"].rank(ascending=False, method="min")
 
-        # 7 Okabe-Ito colorblind-safe colors + distinct marker symbols
-        bump_styles = [
-            (SE_GUINDA, "circle"),
-            (SE_BLUE, "diamond"),
-            (SE_GOLD, "square"),
-            (SE_SKY, "triangle-up"),
-            (SE_PURPLE, "cross"),
-            (SE_ORANGE, "star"),
-            ("#475569", "pentagon"),
+        # Highlight only major structural rank shifts; mute stable/minor-shift brands in gray
+        major_shift_styles = {
+            "Nissan": (SE_GUINDA, "circle", "Nissan (#2→#1)"),
+            "General Motors": (SE_BLUE, "diamond", "General Motors (#1→#2)"),
+            "Ford Motor": (SE_GOLD, "square", "Ford Motor (#7→#3)"),
+        }
+        active_highlights = {b: s for b, s in major_shift_styles.items() if b in top_oems}
+        if not active_highlights and not bump_df.empty:
+            swing_df = (
+                bump_df.groupby("MARCA")["RANK"]
+                .agg(lambda r: r.max() - r.min())
+                .sort_values(ascending=False)
+            )
+            fallback_palette = [(SE_GUINDA, "circle"), (SE_BLUE, "diamond"), (SE_GOLD, "square")]
+            for i, b in enumerate(swing_df[swing_df > 0].head(3).index):
+                col, sym = fallback_palette[i]
+                active_highlights[b] = (col, sym, b)
+
+        # Draw muted brands first (underneath), then highlighted movers on top
+        ordered_bump_brands = [b for b in top_oems if b not in active_highlights] + [
+            b for b in top_oems if b in active_highlights
         ]
+
         fig_bump = go.Figure()
-        for idx, brand in enumerate(top_oems):
+        for brand in ordered_bump_brands:
             b_sub = bump_df[bump_df["MARCA"] == brand].sort_values("ANIO")
-            col, sym = bump_styles[idx % len(bump_styles)]
+            is_hl = brand in active_highlights
+            if is_hl:
+                col, sym, leg_lbl = active_highlights[brand]
+                line_w, m_size, txt_col = 3.2, 8, col
+                end_texts = [
+                    f"  <b>#{int(r)} {brand}</b>" if y == max_year else ""
+                    for y, r in zip(b_sub["ANIO"], b_sub["RANK"])
+                ]
+            else:
+                col, sym, leg_lbl = SE_GRAY_MUTED, "circle", brand
+                line_w, m_size, txt_col = 1.8, 5, SE_SLATE
+                end_texts = [
+                    f"  #{int(r)} {brand}" if y == max_year else ""
+                    for y, r in zip(b_sub["ANIO"], b_sub["RANK"])
+                ]
+
             fig_bump.add_trace(
                 go.Scatter(
                     x=b_sub["ANIO"],
                     y=b_sub["RANK"],
                     mode="lines+markers+text",
-                    name=brand,
-                    line=dict(color=col, width=2.8),
-                    marker=dict(size=8, color=col, symbol=sym),
-                    text=[f"#{int(r)}" if y == max_year else "" for y, r in zip(b_sub["ANIO"], b_sub["RANK"])],
+                    name=leg_lbl,
+                    showlegend=is_hl,
+                    line=dict(color=col, width=line_w),
+                    marker=dict(size=m_size, color=col, symbol=sym),
+                    text=end_texts,
                     textposition="middle right",
-                    textfont=dict(size=10, color=col),
+                    textfont=dict(size=10 if is_hl else 9.5, color=txt_col),
+                    cliponaxis=False,
                     hovertemplate=f"<b>{brand}</b> (%{{x}})<br>Rank: #%{{y:.0f}}<extra></extra>",
                 )
             )
+
+        # Key inflection callouts for the highlighted rank shifts
+        if "Nissan" in active_highlights and not bump_df[(bump_df["MARCA"] == "Nissan") & (bump_df["ANIO"] == 2020)].empty:
+            fig_bump.add_annotation(
+                x=2020, y=1, text="Nissan takes #1", showarrow=True, arrowhead=2,
+                ax=0, ay=-22, font=dict(size=9.5, color=SE_GUINDA, weight="bold"), arrowcolor=SE_GUINDA,
+            )
+        if "Ford Motor" in active_highlights and not bump_df[(bump_df["MARCA"] == "Ford Motor") & (bump_df["ANIO"] == 2020)].empty:
+            fig_bump.add_annotation(
+                x=2020, y=7, text="Ford trough (#7)", showarrow=True, arrowhead=2,
+                ax=0, ay=22, font=dict(size=9.5, color="#B45309", weight="bold"), arrowcolor=SE_GOLD,
+            )
+
         fig_bump.update_layout(
             height=330,
-            margin=dict(l=10, r=35, t=28, b=10),
+            margin=dict(l=10, r=130, t=28, b=10),
             plot_bgcolor="white",
             paper_bgcolor="white",
             legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
-            xaxis=dict(dtick=1, showgrid=False, tickfont=dict(size=11)),
-            yaxis=dict(autorange="reversed", dtick=1, range=[7.5, 0.5], showgrid=True, gridcolor="#F1F5F9", title="Rank"),
+            xaxis=dict(
+                dtick=1,
+                showgrid=False,
+                tickfont=dict(size=11),
+                range=[min_bump_yr - 0.3, max_year + 0.35],
+            ),
+            yaxis=dict(
+                autorange="reversed",
+                dtick=1,
+                range=[7.6, 0.4],
+                showgrid=True,
+                gridcolor="#F1F5F9",
+                title="Rank",
+            ),
         )
         st.plotly_chart(fig_bump, use_container_width=True)
 
