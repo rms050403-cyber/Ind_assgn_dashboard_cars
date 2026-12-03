@@ -823,7 +823,7 @@ with tab1:
     with r2_c2:
         st.markdown(
             f"""
-            <p class="chart-title" style="margin-bottom: 0.35rem;">4. Top 10 Assembled Nameplates in Mexico ({period_tag})</p>
+            <p class="chart-title">4. Top 10 Assembled Nameplates in Mexico ({period_tag})</p>
             """,
             unsafe_allow_html=True,
         )
@@ -837,39 +837,50 @@ with tab1:
             .reset_index(drop=True)
         )
         top_models["LABEL_NAME"] = top_models["MODELO"].str.rstrip("-") + " (" + top_models["MARCA"] + ")"
-        top_models["SEG_TAG"] = top_models["SEG_CLEAN"].map(lambda s: SEG_SINGULAR.get(s, s))
-        is_top2 = top_models.index >= len(top_models) - 2
-        bar_colors_m = np.where(is_top2, SE_GUINDA, SE_GRAY_MUTED)
+        top_models["CAR_TYPE"] = top_models["SEG_CLEAN"].map(lambda s: SEG_SINGULAR.get(s, s))
 
-        fig_models = go.Figure(
-            data=[
+        car_type_colors = {
+            "SUV": SE_GUINDA,
+            "Pickup": SE_BLUE,
+            "Compact": SE_GOLD,
+            "Subcompact": SE_SKY,
+            "Minivan": SE_PURPLE,
+        }
+        ordered_types = [
+            t for t in ["SUV", "Pickup", "Compact", "Subcompact", "Minivan"]
+            if t in top_models["CAR_TYPE"].values
+        ]
+        for extra_t in top_models["CAR_TYPE"].unique():
+            if extra_t not in ordered_types:
+                ordered_types.append(extra_t)
+
+        fig_models = go.Figure()
+        for c_type in ordered_types:
+            sub_m = top_models[top_models["CAR_TYPE"] == c_type]
+            fig_models.add_trace(
                 go.Bar(
-                    x=top_models["PRODUCCION"],
-                    y=top_models["LABEL_NAME"],
+                    x=sub_m["PRODUCCION"],
+                    y=sub_m["LABEL_NAME"],
+                    name=c_type,
                     orientation="h",
-                    marker_color=bar_colors_m,
-                    customdata=top_models["SEG_TAG"],
-                    text=[
-                        f"{fmt_units(v)} · {seg}"
-                        for v, seg in zip(top_models["PRODUCCION"], top_models["SEG_TAG"])
-                    ],
+                    marker_color=car_type_colors.get(c_type, SE_GRAY_MID),
+                    text=[fmt_units(v) for v in sub_m["PRODUCCION"]],
                     textposition="outside",
                     textfont=dict(size=10, color=SE_TEXT),
-                    showlegend=False,
-                    hovertemplate="<b>%{y}</b><br>Type: %{customdata}<br>Assembled: %{x:,.0f} units<extra></extra>",
+                    hovertemplate=f"<b>%{{y}}</b><br>Type: {c_type}<br>Assembled: %{{x:,.0f}} units<extra></extra>",
                 )
-            ]
-        )
+            )
         fig_models.update_layout(
+            barmode="overlay",
             height=330,
-            margin=dict(l=10, r=20, t=12, b=10),
+            margin=dict(l=10, r=20, t=32, b=10),
             plot_bgcolor="white",
             paper_bgcolor="white",
-            showlegend=False,
+            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
             xaxis=dict(
                 showgrid=True,
                 gridcolor="#F1F5F9",
-                range=[0, top_models["PRODUCCION"].max() * 1.28],
+                range=[0, top_models["PRODUCCION"].max() * 1.18],
                 tickformat=".2s",
             ),
             yaxis=dict(
