@@ -715,6 +715,7 @@ with tab1:
                         x=sub_df["ANIO"],
                         y=sub_df["VAL"],
                         name=seg_name,
+                        showlegend=(seg_name != "Other"),
                         marker_color=SEG_PALETTE[seg_name],
                         hovertemplate=hover_tmpl,
                     )
@@ -814,8 +815,7 @@ with tab1:
     with r2_c2:
         st.markdown(
             f"""
-            <p class="chart-title">4. Top 10 Assembled Nameplates in Mexico ({period_tag})</p>
-            <p class="chart-sub">Top 2 assembly leaders highlighted vs. ranks 3–10</p>
+            <p class="chart-title" style="margin-bottom: 0.35rem;">4. Top 10 Assembled Nameplates in Mexico ({period_tag})</p>
             """,
             unsafe_allow_html=True,
         )
@@ -829,41 +829,31 @@ with tab1:
             .reset_index(drop=True)
         )
         top_models["LABEL_NAME"] = top_models["MODELO"].str.rstrip("-") + " (" + top_models["MARCA"] + ")"
-        top_models["TIER"] = np.where(
-            top_models.index >= len(top_models) - 2,
-            "Top 2 Nameplates",
-            "Ranks 3–10",
-        )
+        is_top2 = top_models.index >= len(top_models) - 2
+        bar_colors_m = np.where(is_top2, SE_GUINDA, SE_GRAY_MUTED)
 
-        fig_models = go.Figure()
-        for tier_label, tier_col in [
-            ("Top 2 Nameplates", SE_GUINDA),
-            ("Ranks 3–10", SE_GRAY_MUTED),
-        ]:
-            sub_m = top_models[top_models["TIER"] == tier_label]
-            if not sub_m.empty:
-                is_top2 = tier_label == "Top 2 Nameplates"
-                fig_models.add_trace(
-                    go.Bar(
-                        x=sub_m["PRODUCCION"],
-                        y=sub_m["LABEL_NAME"],
-                        name=tier_label,
-                        orientation="h",
-                        marker_color=tier_col,
-                        customdata=sub_m["SEG_CLEAN"],
-                        text=[fmt_units(v) for v in sub_m["PRODUCCION"]],
-                        textposition="outside",
-                        textfont=dict(size=10, color=SE_TEXT if is_top2 else SE_SLATE),
-                        hovertemplate="<b>%{y}</b><br>Segment: %{customdata}<br>Assembled: %{x:,.0f} units<extra></extra>",
-                    )
+        fig_models = go.Figure(
+            data=[
+                go.Bar(
+                    x=top_models["PRODUCCION"],
+                    y=top_models["LABEL_NAME"],
+                    orientation="h",
+                    marker_color=bar_colors_m,
+                    customdata=top_models["SEG_CLEAN"],
+                    text=[fmt_units(v) for v in top_models["PRODUCCION"]],
+                    textposition="outside",
+                    textfont=dict(size=10, color=SE_TEXT),
+                    showlegend=False,
+                    hovertemplate="<b>%{y}</b><br>Segment: %{customdata}<br>Assembled: %{x:,.0f} units<extra></extra>",
                 )
+            ]
+        )
         fig_models.update_layout(
-            barmode="overlay",
             height=330,
-            margin=dict(l=10, r=20, t=32, b=10),
+            margin=dict(l=10, r=20, t=12, b=10),
             plot_bgcolor="white",
             paper_bgcolor="white",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
+            showlegend=False,
             xaxis=dict(
                 showgrid=True,
                 gridcolor="#F1F5F9",
@@ -949,8 +939,7 @@ with tab2:
     with t2:
         st.markdown(
             f"""
-            <p class="chart-title">6. Top Non-U.S. Shock-Absorber Markets ({period_tag})</p>
-            <p class="chart-sub">Top 3 destinations highlighted vs. secondary markets</p>
+            <p class="chart-title" style="margin-bottom: 0.35rem;">6. Top Non-U.S. Shock-Absorber Markets ({period_tag})</p>
             """,
             unsafe_allow_html=True,
         )
@@ -981,40 +970,31 @@ with tab2:
         top_dest["LABEL"] = [
             f"{fmt_units(u)} ({y:+.1f}%)" for u, y in zip(top_dest["EXPORTACION"], top_dest["YOY"])
         ]
-        top_dest["TIER"] = np.where(
-            top_dest.index >= len(top_dest) - 3,
-            "Top 3 Destinations",
-            "Ranks 4–8",
-        )
+        # Highlight only the #1 market (Canadá), keeping ranks 2–8 muted gray
+        is_top1_dest = top_dest.index == len(top_dest) - 1
+        bar_colors_d = np.where(is_top1_dest, SE_BLUE, SE_GRAY_MUTED)
 
-        fig_dest = go.Figure()
-        for tier_label, tier_col in [
-            ("Top 3 Destinations", SE_BLUE),
-            ("Ranks 4–8", SE_GRAY_MUTED),
-        ]:
-            sub_d = top_dest[top_dest["TIER"] == tier_label]
-            if not sub_d.empty:
-                is_top3 = tier_label == "Top 3 Destinations"
-                fig_dest.add_trace(
-                    go.Bar(
-                        x=sub_d["EXPORTACION"],
-                        y=sub_d["PAIS_DESTINO"],
-                        name=tier_label,
-                        orientation="h",
-                        marker_color=tier_col,
-                        text=sub_d["LABEL"],
-                        textposition="outside",
-                        textfont=dict(size=10, color=SE_TEXT if is_top3 else SE_SLATE),
-                        hovertemplate="<b>%{y}</b><br>Exports: %{x:,.0f} units<extra></extra>",
-                    )
+        fig_dest = go.Figure(
+            data=[
+                go.Bar(
+                    x=top_dest["EXPORTACION"],
+                    y=top_dest["PAIS_DESTINO"],
+                    orientation="h",
+                    marker_color=bar_colors_d,
+                    text=top_dest["LABEL"],
+                    textposition="outside",
+                    textfont=dict(size=10, color=SE_TEXT),
+                    showlegend=False,
+                    hovertemplate="<b>%{y}</b><br>Exports: %{x:,.0f} units<extra></extra>",
                 )
+            ]
+        )
         fig_dest.update_layout(
-            barmode="overlay",
             height=330,
-            margin=dict(l=10, r=20, t=28, b=10),
+            margin=dict(l=10, r=20, t=12, b=10),
             plot_bgcolor="white",
             paper_bgcolor="white",
-            legend=dict(orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0, font=dict(size=10)),
+            showlegend=False,
             xaxis=dict(
                 showgrid=True,
                 gridcolor="#F1F5F9",
